@@ -14,11 +14,12 @@ STUBS = ROOT / 'api-stubs'
 KEY = Path(os.environ.get('AURORA_LSP_KEYSTORE', 'D:/cam18pm/m3-port/m3-v16-probe-debug.jks'))
 BASE = Path('D:/cam18pm/analysis/watermark-topbar-perf-20261111/static/camera1770.apk')
 BASE_SHA = 'e25b1ed5581baddd4e1d7f1ae60c1e0f1b1251645df5ba90dfbb9c42953b4a07'
-VERSION = '0.5.3'
-VERSION_CODE = 108
-WORK = ROOT / 'build-v053'
+VERSION = '0.5.5'
+VERSION_CODE = 110
+WORK = ROOT / 'build-v055'
 OUT = ROOT / f'release/6.8Cam-LiveMotion-{VERSION}.apk'
-SOURCES = list((ROOT/'src').rglob('*.java'))
+SOURCES = list((ROOT/'src').rglob('*.java')) + list(
+    (ROOT.parent/'src/com/aurora/camera/diagnostics').glob('*.java'))
 
 def sha(p):
     return hashlib.file_digest(p.open('rb'), 'sha256').hexdigest()

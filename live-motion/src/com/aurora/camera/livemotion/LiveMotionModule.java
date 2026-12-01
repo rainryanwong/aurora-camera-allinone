@@ -61,23 +61,9 @@ public final class LiveMotionModule implements IXposedHookLoadPackage {
         Method entrySupport = entry.getDeclaredMethod("support");
         Method active = master.getDeclaredMethod("onActive");
         Method inactive = master.getDeclaredMethod("onInactive");
-        Method auto = master.getDeclaredMethod("startAutoZoom", float.class, float.class,
-                float.class, int.class, boolean.class);
-        Method reset = master.getDeclaredMethod("resetZoomRatioAfterRecording");
-        Method finished = master.getDeclaredMethod("onPictureTakenFinished", boolean.class,
-                long.class, int.class);
-        final Field images = field(master, "mIsAllImageReceived");
-        final Field zoom = field(master, "mIsCaptureZoomCompleted");
-        final Field capture = field(master, "currentCaptureStatus");
         final Method type = Class.forName("com.android.camera.data.data.i", false, cl)
                 .getDeclaredMethod("B", int.class);
-        final Method lens = Class.forName("com.android.camera.data.data.n", false, cl)
-                .getDeclaredMethod("h", int.class);
         final CaptureCompletion completionBridge = new CaptureCompletion(cl, master, type);
-        final VideoWindow videoWindow = new VideoWindow(cl, completionBridge);
-        final TargetZoom targetZoom = new TargetZoom(cl, master, type);
-        final MasterAntibanding antibanding = new MasterAntibanding(cl, context, master, type);
-
         // Resolve the entire required contract before installing feature hooks.
         HookDiagnostics.hookMethod(support, new ObservedHook() {
             @Override protected void runBefore(MethodHookParam p) {
@@ -96,40 +82,34 @@ public final class LiveMotionModule implements IXposedHookLoadPackage {
             @Override protected void runAfter(MethodHookParam p) throws Throwable {
                 if (!p.hasThrowable()) {
                     completionBridge.activate(p.thisObject);
-                    targetZoom.activate(p.thisObject);
                 }
-                log("active type=" + type.invoke(null, 231) + " lens=" + lens.invoke(null, 231)
-                        + " error=" + p.hasThrowable());
+
             }
         });
         HookDiagnostics.hookMethod(inactive, new ObservedHook() {
             @Override protected void runBefore(MethodHookParam p) {
                 completionBridge.deactivate(p.thisObject);
-                targetZoom.deactivate(p.thisObject);
             }
             @Override protected void runAfter(MethodHookParam p) {
                 log("inactive error=" + p.hasThrowable());
             }
         });
-        HookDiagnostics.hookMethod(auto, new ObservedHook() {
-            @Override protected void runBefore(MethodHookParam p) {
-                log("zoom " + Arrays.toString(p.args));
-            }
-        });
-        ObservedHook completion = new ObservedHook() {
-            @Override protected void runAfter(MethodHookParam p) throws Throwable {
-                log("completion images=" + images.getBoolean(p.thisObject)
-                        + " zoom=" + zoom.getBoolean(p.thisObject)
-                        + " capture=" + capture.getInt(p.thisObject)
-                        + " error=" + p.hasThrowable());
-            }
-        };
-        HookDiagnostics.hookMethod(reset, completion);
-        HookDiagnostics.hookMethod(finished, completion);
         completionBridge.install();
-        videoWindow.install();
-        targetZoom.install();
-        antibanding.install();
+        HookDiagnostics.tryInstall("MasterVideoWindow", () -> new VideoWindow(cl, completionBridge).install());
+        HookDiagnostics.tryInstall("MasterTargetZoom", () -> {
+            TargetZoom zoom = new TargetZoom(cl, master, type);
+            zoom.install();
+            HookDiagnostics.hookMethod(active, new ObservedHook() {
+                @Override protected void runAfter(MethodHookParam p) {
+                    if (!p.hasThrowable()) zoom.activate(p.thisObject);
+                }
+            });
+            HookDiagnostics.hookMethod(inactive, new ObservedHook() {
+                @Override protected void runBefore(MethodHookParam p) { zoom.deactivate(p.thisObject); }
+            });
+        });
+        HookDiagnostics.tryInstall("MasterAntibanding", () ->
+                new MasterAntibanding(cl, context, master, type).install());
         log("installed v" + BuildInfo.VERSION + " camera=680017700 device=" + device.getClass().getName()
                 + " types=" + profile.keySet() + " lenses=wide,tele,Standalone");
     }

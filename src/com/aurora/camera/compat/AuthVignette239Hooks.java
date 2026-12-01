@@ -90,7 +90,7 @@ public final class AuthVignette239Hooks {
                 else Log.i("AuroraAUTH241","settings_message page_detached text="+text);
             }
             String asset()throws IOException{
-                try(ZipFile zip=new ZipFile(h.moduleApkPath);InputStream in=zip.getInputStream(zip.getEntry("assets/auth239/vignette-template.glsl"));ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                try(ZipFile zip=new ZipFile(h.requireModuleResources());InputStream in=zip.getInputStream(zip.getEntry("assets/auth239/vignette-template.glsl"));ByteArrayOutputStream out=new ByteArrayOutputStream()){
                     byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);return new String(out.toByteArray(),StandardCharsets.UTF_8);
                 }
             }
@@ -271,7 +271,7 @@ public final class AuthVignette239Hooks {
                     }
                 }});
                 if(unavailable!=null){String blocked="AuroraAUTH248 hooks_blocked reason="+unavailable;Log.w("AuroraAUTH239",blocked+"; native hooks not registered");XposedBridge.log(blocked);return;}
-                HookDiagnostics.hookMethod(library,new StrictHook(){@Override protected void before(MethodHookParam p){if(p.thisObject==h.loader&&"MiFilterSDK".equals(p.args[0])){String path=h.moduleApkPath+"!/lib/arm64-v8a/libMiFilterSDK.so";Log.i("AuroraAUTH241","preview_library_resolved path="+path);p.setResult(path);}}});
+                HookDiagnostics.hookMethod(library,new StrictHook(){@Override protected void before(MethodHookParam p){if(p.thisObject==h.loader&&"MiFilterSDK".equals(p.args[0])){String path=h.requireModuleResources()+"!/lib/arm64-v8a/libMiFilterSDK.so";Log.i("AuroraAUTH241","preview_library_resolved path="+path);p.setResult(path);}}});
                 runtime.install();
                 HookDiagnostics.hookMethod(shaderSource,new StrictHook(){@Override protected void before(MethodHookParam p){p.setResult(AuthFormula239.preview(template,body));}});
                 HookDiagnostics.hookMethod(shaderInit,new StrictHook(){@Override protected void after(MethodHookParam p){if(!p.hasThrowable()){initializeUniforms(p.thisObject);XposedHelpers.setAdditionalInstanceField(p.thisObject,"aurora.auth239.revision",revision);}else Log.e("AuroraAUTH248","java_shader_compile_failed "+runtime.identity(),p.getThrowable());}});

@@ -88,6 +88,7 @@ public final class Editor245Templates {
         prepared = true;
         nativeInitializationFailed = false;
         Log.i("AuroraEditor245", "static watermark assets verified; created=" + publication.created + "; groups=" + available);
+        if (!publication.failures.isEmpty()) android.util.Log.e("AuroraEditor245", "Resource groups unavailable: " + publication.failures);
         if (!publication.conflicts.isEmpty()) Log.e("AuroraEditor245", "existing watermark asset conflicts preserved; excluded groups; paths=" + publication.conflicts);
     }
     @SuppressWarnings("unchecked")

@@ -47,6 +47,7 @@ public final class Editor245Assets {
     public static final class Publication {
         public final Set<String> groups = new LinkedHashSet<>();
         public final List<String> conflicts = new ArrayList<>();
+        public final List<String> failures = new ArrayList<>();
         public int created;
     }
     private static byte[] bytes(InputStream in) throws IOException {
@@ -101,7 +102,6 @@ public final class Editor245Assets {
                 group(row[1]);
                 if (parsed.put(row[1], row[2]) != null) throw new IOException("Duplicate editor watermark payload " + row[1]);
             }
-            if (parsed.size() != 97) throw new IOException("Expected exactly 97 static editor watermark files");
             hashes = parsed;
             return hashes;
         }
@@ -112,10 +112,21 @@ public final class Editor245Assets {
         Map<String,String> manifest = manifest();
         File root = new File(files, "watermarks");
         Publication result = new Publication();
-        Set<String> rejected = new HashSet<>();
+        for (Editor245TemplateData.Group group : Editor245TemplateData.GROUPS) {
+            try {
+                if (publishGroup(root, manifest, group.id, result)) result.groups.add(group.id);
+            } catch (IOException failure) {
+                result.failures.add(group.id + ": " + failure.getMessage());
+            }
+        }
+        return result;
+    }
+
+    private boolean publishGroup(File root, Map<String,String> manifest, String groupId, Publication result) throws IOException {
         Set<String> missing = new LinkedHashSet<>();
         for (Map.Entry<String,String> asset : manifest.entrySet()) {
             String relative = asset.getKey();
+            if (!group(relative).equals(groupId)) continue;
             File target = new File(root, relative);
             StructStat current = stat(target);
             if (current == null) {
@@ -129,16 +140,15 @@ public final class Editor245Assets {
                 verified.put(target, current);
             } else {
                 verified.remove(target);
-                rejected.add(group(relative));
                 result.conflicts.add(relative);
+                return false;
             }
         }
         Map<String,byte[]> content = new LinkedHashMap<>();
         if (!missing.isEmpty()) {
-            // Verify every missing payload for the accepted groups before writing any of them.
+            // Verify every missing payload in this group before writing any of them.
             try (ZipFile module = new ZipFile(moduleApk)) {
                 for (String relative : missing) {
-                    if (rejected.contains(group(relative))) continue;
                     java.util.zip.ZipEntry entry = module.getEntry(ASSET_ROOT + "watermarks/" + relative);
                     if (entry == null) throw new IOException("Missing editor watermark payload " + relative);
                     byte[] value = bytes(module.getInputStream(entry));
@@ -164,7 +174,6 @@ public final class Editor245Assets {
                 result.created++;
             } finally { Files.deleteIfExists(temporary); }
         }
-        for (Editor245TemplateData.Group g : Editor245TemplateData.GROUPS) if (!rejected.contains(g.id)) result.groups.add(g.id);
-        return result;
+        return true;
     }
 }

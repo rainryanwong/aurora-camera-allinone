@@ -58,17 +58,20 @@ def update_natural_metadata(previous, updates):
     updates['natural-files.list'] = ''.join(manifest).encode('utf-8')
 
 
-def write_module(base, output_path, build_updates):
+def write_module(base, output_path, build_updates, *, omit=()):
     hashes = {}
     with zipfile.ZipFile(base) as previous:
         updates = build_updates(previous)
         with zipfile.ZipFile(output_path, 'x') as output:
             for item in previous.infolist():
                 name = item.filename
-                if name == 'runtime.sha256':
+                if name == 'runtime.sha256' or name in omit:
                     continue
-                data = updates[name] if name in updates else previous.read(item)
+                data = updates.pop(name) if name in updates else previous.read(item)
                 output.writestr(copy.copy(item), data)
+                hashes[name] = hashlib.sha256(data).hexdigest()
+            for name, data in updates.items():
+                output.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
                 hashes[name] = hashlib.sha256(data).hexdigest()
             manifest = ''.join(f'{digest}  {name}\n' for name, digest in sorted(hashes.items()))
             output.writestr(copy.copy(previous.getinfo('runtime.sha256')), manifest.encode('utf-8'))

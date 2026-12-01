@@ -71,7 +71,7 @@ public final class M3Preview260 {
                 .replace(OUTPUT,"float _m3y = dot(color.rgb, vec3(0.299, 0.587, 0.114)); color.rgb = mix(color.rgb, vec3(_m3y), uM3Gray); outColor = color*uAlpha;");
     }
     public void install()throws Exception{
-        try(ZipFile apk=new ZipFile(host.moduleApkPath);InputStream in=apk.getInputStream(apk.getEntry("assets/legend260/leica_filter_param_m3.bin"));ByteArrayOutputStream out=new ByteArrayOutputStream()){
+        try(ZipFile apk=new ZipFile(host.requireModuleResources());InputStream in=apk.getInputStream(apk.getEntry("assets/legend260/leica_filter_param_m3.bin"));ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] buffer=new byte[8192];for(int n;(n=in.read(buffer))!=-1;)out.write(buffer,0,n);parameters=new M3Parameters260(out.toByteArray());
         }
         HookDiagnostics.hookMethod(active,new StrictHook(){@Override protected void after(MethodHookParam p){

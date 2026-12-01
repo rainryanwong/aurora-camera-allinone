@@ -1,7 +1,7 @@
 'use strict';
 
 const shellScript = '/data/adb/modules/camera68_aurora_allinone/webroot/diagnostics.sh';
-const operations = new Set(['status', 'save-camera', 'export-diagnostics']);
+const operations = new Set(['status', 'save-camera', 'export-diagnostics', 'check-photo', 'verify-photo']);
 const previewOperations = new Set(['status', 'start', 'stop', 'export', 'notification-settings']);
 const scopeNames = {
   compat: '相机',
@@ -10,6 +10,8 @@ const scopeNames = {
   'photo-editor': '相册图片编辑进程',
 };
 const mountNames = {
+  'fixed-hdr': '固定 HDR 底层库',
+  'classic-provider': '新徕卡经典底层组件',
   palette: '调色盘预览插件',
   auth: 'AUTH 拍照滤镜库',
   'natural-graph': '原色预览管线',
@@ -43,6 +45,8 @@ const labels = {
   'install-error': ['安装失败', 'error'],
   'callback-error': ['执行异常', 'error'],
   'mount-error': ['挂载不符', 'error'],
+  standby: ['处理已关闭 · 组件常驻', 'muted'],
+  'start-error': ['启动失败', 'error'],
 };
 const scopeHints = {
   current: '',
@@ -122,7 +126,7 @@ function parse(text) {
         break;
       }
       case 'mount':
-        result.mounts.push({id: a, state: b, target: c, source: d});
+        result.mounts.push({id: a, state: b, target: c, source: d, reason: e});
         break;
       case 'preview': {
         result.preview = line.slice('preview\t'.length);
@@ -205,6 +209,24 @@ function row(title, state, detail, points, key, open, help) {
       : '等待对应功能提供运行记录。';
     content.append(element('p', message, 'detail'));
   }
+  if (key === 'mount/classic-provider') {
+    const actions = element('div', '', 'error-action');
+    const result = element('p', '', 'detail');
+    result.setAttribute('role', 'status');
+    for (const [label, op] of [['检查刚拍的照片', 'check-photo'], ['核对最新原片', 'verify-photo']]) {
+      const button = element('button', label, 'secondary');
+      button.type = 'button';
+      button.addEventListener('click', async () => {
+        for (const sibling of actions.children) sibling.disabled = true;
+        result.textContent = '正在检查…';
+        try { result.textContent = await exec(op); }
+        catch (error) { result.textContent = error.message; }
+        finally { for (const sibling of actions.children) sibling.disabled = false; }
+      });
+      actions.append(button);
+    }
+    content.append(actions, result);
+  }
   if (errorState(state)) {
     const action = element('div', '', 'error-action');
     const button = element('button', '导出诊断日志', 'secondary');
@@ -275,7 +297,7 @@ function render() {
     if (errorState(mount.state)) errors++;
     if (visible(mount.state)) {
       const key = 'mount/' + mount.id;
-      const detail = [mount.target, mount.source].filter(Boolean).join('\n');
+      const detail = [mount.reason, mount.target, mount.source].filter(Boolean).join('\n');
       panel.append(row(mountNames[mount.id] || mount.id, mount.state, detail, [], key, open.has(key), window.auroraHelp[mount.id]));
     }
   }

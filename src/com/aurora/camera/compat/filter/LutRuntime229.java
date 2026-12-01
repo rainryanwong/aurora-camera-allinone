@@ -52,7 +52,7 @@ public final class LutRuntime229 {
     public String customName(int id){int slot=slot(id);if(slot==0)return null;LutStore229 store=store();return store.label(LutStore229.token(slot),store.name(slot));}
     public void attachVideo(ImportedVideoLut256 video){this.video=video;}
     public ImportedVideoLut256 video(){return video;}
-    public int restoreBundled(CustomFilterStore253.Progress progress)throws java.io.IOException{return store().restoreBundled(h.moduleApkPath,progress);}
+    public int restoreBundled(CustomFilterStore253.Progress progress)throws java.io.IOException{return store().restoreBundled(h.requireModuleResources(),progress);}
     public void showRestoredBundled()throws java.io.IOException,ReflectiveOperationException{workspace.restoreBundledVisibility();refresh();}
     int slot(int id){if(id==noFilter)return 0;int ordinal=id&65535;return ordinal>=first&&ordinal<first+LutStore229.SLOTS?ordinal-first+1:0;}
     public int id(int slot){return (2<<16)|(first+slot-1);}

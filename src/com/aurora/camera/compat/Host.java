@@ -31,6 +31,11 @@ public final class Host {
         this.symbols = symbols;
     }
 
+    public String requireModuleResources() {
+        if (moduleApkPath == null) throw new IllegalStateException("CameraCompat module resources unavailable");
+        return moduleApkPath;
+    }
+
     public boolean usesNativeCloudFilter() {
         return symbols != null && symbols.usesNativeCloudFilter();
     }

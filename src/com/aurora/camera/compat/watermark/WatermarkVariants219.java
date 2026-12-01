@@ -48,7 +48,7 @@ public final class WatermarkVariants219 {
         if(itemLazy.getType()!=h.type("gv.n")||lazyValue.getType()!=Object.class||userApplied.getType()!=boolean.class||parse.getReturnType()!=Object.class)throw new NoSuchFieldException("Watermark variant host contract");
     }
     private WatermarkVariantPolicy219 policy()throws Exception {
-        if(policy==null){try(ZipFile zip=new ZipFile(host.moduleApkPath);InputStream in=zip.getInputStream(zip.getEntry("assets/watermark-variants219.json"))){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] bytes=new byte[8192];for(int n;(n=in.read(bytes))!=-1;)out.write(bytes,0,n);policy=new WatermarkVariantPolicy219(new String(out.toByteArray(),StandardCharsets.UTF_8));}}
+        if(policy==null){try(ZipFile zip=new ZipFile(host.requireModuleResources());InputStream in=zip.getInputStream(zip.getEntry("assets/watermark-variants219.json"))){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] bytes=new byte[8192];for(int n;(n=in.read(bytes))!=-1;)out.write(bytes,0,n);policy=new WatermarkVariantPolicy219(new String(out.toByteArray(),StandardCharsets.UTF_8));}}
         return policy;
     }
     private Context context()throws Exception{return (Context)context.invoke(null);}

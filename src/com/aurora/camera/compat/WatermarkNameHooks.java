@@ -14,7 +14,7 @@ public final class WatermarkNameHooks {
     private WatermarkNameHooks() {}
 
     public static HookPlan resolve(Host h, LutRuntime229 lut) throws ReflectiveOperationException {
-        WatermarkLabels.initialize(h.moduleApkPath);
+        WatermarkLabels.initialize(h.requireModuleResources());
         Method name = h.method("com.xiaomi.camera.effect.EffectController", "r", Context.class, int.class);
         Method filter = h.method("com.xiaomi.cam.watermark.a", "w0", String.class);
         Method lens = h.method("com.xiaomi.cam.watermark.a", "u0", String.class);

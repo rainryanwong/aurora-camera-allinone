@@ -142,6 +142,7 @@ public final class Classic239Hooks {
                 Object screen=XposedHelpers.getObjectField(fragment,"mPreferenceGroup");
                 Object group=call(screen,"k0","category_aurora_classic_controls239");
                 if(group==null)group=nativePreferences.category(fragment,screen,NativePreferences240.CLASSIC_GROUP,null,-1999);
+                NewClassicSettings.add(fragment,group,h,nativePreferences);
                 Object style=call(group,"k0",ENTRY);
                 if(style==null){style=preference(fragment,group,ENTRY,"徕卡经典风格",ClassicCatalog239.label(model()));XposedHelpers.setObjectField(style,"f",listener(()->open(fragment)));}
                 else call(style,"c0",ClassicCatalog239.label(model()));
@@ -223,7 +224,7 @@ public final class Classic239Hooks {
             }
             byte[] asset(String selected,String scene)throws IOException{
                 String name="assets/classic239/"+selected+"/lut_cvstyle_"+ClassicCatalog239.assetScene(selected,scene)+".png";
-                try(ZipFile zip=new ZipFile(h.moduleApkPath)){
+                try(ZipFile zip=new ZipFile(h.requireModuleResources())){
                     if(zip.getEntry(name)==null)throw new IOException("Missing classic LUT "+name);
                     try(InputStream in=zip.getInputStream(zip.getEntry(name));ByteArrayOutputStream out=new ByteArrayOutputStream()){
                         byte[] buffer=new byte[8192];int length;while((length=in.read(buffer))!=-1)out.write(buffer,0,length);return out.toByteArray();

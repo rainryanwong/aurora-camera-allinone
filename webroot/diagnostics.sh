@@ -86,11 +86,17 @@ natural_status() {
         stage=
         night_stage=
     fi
-    check_mount 'natural-graph' 'natural-payload/com.qti.feature2.gs.sm8650.so' '/odm/lib64/com.qti.feature2.gs.sm8650.so' natural-activation.log "${stage:+${stage}com.qti.feature2.gs.sm8650.so}"
+    graph_source=natural-payload
+    if grep -qx 'natural_graph_source=natural-os4' "$module/natural-activation.log"; then graph_source=natural-os4; fi
+    check_mount 'natural-graph' "$graph_source/com.qti.feature2.gs.sm8650.so" '/odm/lib64/com.qti.feature2.gs.sm8650.so' natural-activation.log "${stage:+${stage}com.qti.feature2.gs.sm8650.so}"
     for tuning in "$module"/natural-payload/*.bin; do
         [ -f "$tuning" ] || continue
         name=${tuning##*/}
-        check_mount "$name" "natural-payload/$name" "/odm/lib64/camera/$name" natural-activation.log "${stage:+$stage$name}"
+        tuning_source=natural-payload
+        if [ "$name" = com.qti.tuned.aurora_semco_LYT900_wide.bin ] && grep -qx 'natural_main_source=natural-os4' "$module/natural-activation.log"; then
+            tuning_source=natural-os4
+        fi
+        check_mount "$name" "$tuning_source/$name" "/odm/lib64/camera/$name" natural-activation.log "${stage:+$stage$name}"
     done
     check_mount 'natural-photo' 'natural-payload/com.xiaomi.plugin.offlinepostproc.so' '/odm/lib64/camera/plugins/com.xiaomi.plugin.offlinepostproc.so' natural-activation.log "${stage:+${stage}com.xiaomi.plugin.offlinepostproc.so}"
     if [ -f "$module/enable-natural-arcsoft-night" ]; then
@@ -106,8 +112,39 @@ provider_pid() {
 
 native_status() {
     provider=$(provider_pid)
+    check_mount 'fixed-hdr' 'bin/odm-compat' '/odm/lib64/hw/camera.xiaomi.so' mount.log "$module/fixed-hdr.generated.so"
     check_mount 'palette' 'payload/com.xiaomi.plugin.filter.so' '/odm/lib64/camera/plugins/com.xiaomi.plugin.filter.so' activation.log "$module/payload/com.xiaomi.plugin.filter.so" bind
     check_mount 'auth' 'auth239/payload/libMiPhotoFilter.so' '/odm/lib64/libMiPhotoFilter.so' auth239/formula-service.log "$module/auth239/payload/libMiPhotoFilter.so" bind
+    classic_reason=
+    classic_status=$(getprop sys.aurora.classic.enabled)
+    case "$classic_status" in
+        1) classic_state=mounted ;;
+        0) classic_state=off
+            resident=$(getprop sys.aurora.classic.provider)
+            if [ -n "$resident" ] && [ "$resident" = "$(getprop init.svc_debug_pid.vendor.camera-provider)" ]; then
+                classic_state=standby
+            fi ;;
+        failed-scope) classic_state=start-error; classic_reason="未能建立新经典作用域标记" ;;
+        failed-uid) classic_state=start-error; classic_reason="未取得相机 UID" ;;
+        failed-service-*) classic_state=start-error; classic_reason="启动服务失败，退出码 ${classic_status##*-}" ;;
+        failed-start-*) classic_state=start-error; classic_reason="准备或启动挂载失败，步骤码 ${classic_status##*-}"
+            if [ "$classic_status" = failed-start-70 ] && [ -r "$module/classic/runtime/service.log" ]; then
+                reason=$(tail -n 60 "$module/classic/runtime/service.log" | awk -f "$module/webroot/classic-reason.awk")
+                if [ -n "$reason" ]; then
+                    case "$reason" in
+                        *" incompatible instructions at "*)
+                            lib=${reason% incompatible instructions at *}
+                            reason="${lib##*/} 在 ${reason##* at } 处的原内容与补丁预期不符" ;;
+                        *"missing format vector comparison"*|*"missing HAL3 format comparison"*) reason="相机底层库未找到补丁所需的格式判断。 $reason" ;;
+                    esac
+                    classic_reason="$reason（步骤码 70）"
+                fi
+            fi ;;
+        failed-provider) classic_state=start-error; classic_reason="运行中的相机服务发生变化，已撤回挂载" ;;
+        error) classic_state=mount-error; classic_reason="未确认挂载已完全撤回" ;;
+        *) classic_state=waiting ;;
+    esac
+    printf 'mount\tclassic-provider\t%s\t/odm/lib64/camera/plugins/com.xiaomi.plugin.auroraclassicnative.so\tclassic/runtime/service.log\t%s\n' "$classic_state" "$classic_reason"
     natural_status
     for sensor in "$module"/open-gate-sensors/*.bin; do
         [ -f "$sensor" ] || continue
@@ -167,7 +204,7 @@ diagnostic_logs() {
         tail -n 100 /dev/aurora-preview-diagnostics/collector.log
     fi
     for name in boot.log mount.log activation.log natural-activation.log arcsoft-night-activation.log \
-        aux-relay.log auth239/mount.log auth239/formula-service.log; do
+        classic/runtime/service.log aux-relay.log auth239/mount.log auth239/formula-service.log; do
         if [ -r "$module/$name" ]; then
             printf '\n[%s]\n' "$name"
             tail -n 200 "$module/$name"
@@ -201,6 +238,7 @@ export_log() {
 
 case "${1:-}" in
     status) status ;;
+    check-photo|verify-photo) exec sh "$module/webroot/classic-photo.sh" "$1" ;;
     verify-natural) provider=$(provider_pid); natural_status deep ;;
     save-camera) export_log Camera camera_logs ;;
     export-diagnostics) export_log Diagnostics diagnostic_logs ;;

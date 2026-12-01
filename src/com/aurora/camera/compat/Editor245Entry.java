@@ -40,6 +40,7 @@ public final class Editor245Entry {
         }
         state = State.RESOLVING;
         if (mainProcess) {
+            HookDiagnostics.tryInstall("EditorMpfSave", () -> EditorMpfSave.install(lp.classLoader));
             HookDiagnostics.resolving("EditorLegendaryGallery");
             try {
                 boolean supported = EditorLegendaryGallery.supportedRegion();

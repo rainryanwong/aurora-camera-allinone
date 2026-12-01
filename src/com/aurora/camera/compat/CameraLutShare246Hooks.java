@@ -49,7 +49,7 @@ public final class CameraLutShare246Hooks implements HookPlan {
         if(prefs==visibility||CameraLutCatalog246.changedKey(key)||key!=null&&(key.startsWith("label:")||key.startsWith("effect:")))sync.request();
     };
     private CameraLutShare246Hooks(Host host)throws ReflectiveOperationException {
-        moduleApkPath=host.moduleApkPath;
+        moduleApkPath=host.requireModuleResources();
         applicationCreate=host.method("com.android.camera.CameraAppImpl","onCreate");
         bootstrapQuery=host.method("com.android.camera.settings.CameraSettingsSearchProvider","query",Uri.class,String[].class,String.class,String[].class,String.class);
         nativeCatalog=new CameraFilterCatalog248(host);

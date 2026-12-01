@@ -60,7 +60,7 @@ public final class CameraLeica248 {
         if(app==null||app.getApplicationInfo()==null||app.getApplicationInfo().sourceDir==null)throw new IOException("Camera source APK is unavailable");
         Path root=directory.getCanonicalFile().toPath();
         Map<String,List<Row>> templates=new LinkedHashMap<>();Set<String> names=new HashSet<>();int nativeCount=0,donorCount=0;
-        try(ZipFile module=new ZipFile(host.moduleApkPath);ZipFile stock=new ZipFile(app.getApplicationInfo().sourceDir)) {
+        try(ZipFile module=new ZipFile(host.requireModuleResources());ZipFile stock=new ZipFile(app.getApplicationInfo().sourceDir)) {
             ZipEntry manifest=module.getEntry("assets/camerawm248/leica248.tsv");
             if(manifest==null)throw new IOException("Camera Leica manifest is missing");
             byte[] encoded=bytes(module.getInputStream(manifest));

@@ -39,7 +39,7 @@ public final class LegendStreet217 {
         void restore(){((ViewGroup)view.getParent()).removeView(view);parent.addView(view,index,layout);view.setBackground(background);view.setRotation(rotation);}
     }
     public LegendStreet217(Host h,Object owner,View root)throws Exception {
-        this.owner=owner;context=root.getContext();module=android.content.res.XModuleResources.createInstance(h.moduleApkPath,null);module.updateConfiguration(context.getResources().getConfiguration(),context.getResources().getDisplayMetrics());density=context.getResources().getDisplayMetrics().density;
+        this.owner=owner;context=root.getContext();module=android.content.res.XModuleResources.createInstance(h.requireModuleResources(),null);module.updateConfiguration(context.getResources().getConfiguration(),context.getResources().getDisplayMetrics());density=context.getResources().getDisplayMetrics().density;
         config=h.method("g2.a","a");component=h.method("Xh.b","x",Class.class);value=h.method("com.android.camera.data.data.c","getComponentValue",int.class);
         focusType=h.type("r2.b0");evType=h.type("r2.F0");auto=h.method(focusType,"isSwitchOn",int.class);icon=h.method("r2.m","o");cvComponent=h.field("q4.h","t");
         oldFocus=(View)h.field("q4.u","Q").get(owner);oldEv=(View)h.field("q4.u","R").get(owner);oldFilter=(View)h.field("q4.u","S").get(owner);oldCv=(View)h.field("q4.u","T").get(owner);

@@ -14,18 +14,31 @@ public final class CameraLspSetup {
     static final String[] MODULES = {"com.prometheus.camera.m3v16save", "com.aurora.camera.livemotion", "com.aurora.camera.compat"};
     static final String[][] SCOPES = {{"com.android.camera", "com.miui.mediaeditor"}, {"com.android.camera"}, {"com.android.camera", "com.miui.mediaeditor"}};
     static final String DATABASE = "/data/adb/lspd/config/modules_config.db";
+    static final String CLASSIC_STANDALONE = "com.aurora.classic.perf2";
+    static final String[] PHOENIX = {
+        "com.phoenix.camera.m3", "com.phoenix.camera.authvignette",
+        "com.phoenix.camera.naturetuning", "com.phoenix.camera.naturaltuning",
+        "com.phoenix.camera.rev", "com.prometheus.camera.rev"
+    };
     static final File BACKUP = new File("/data/adb/camera68_aurora_lsp/settings.before.json");
 
     public static void main(String[] args) {
         try {
             if (args.length == 0) throw new IllegalArgumentException("Expected check, apply or restore");
-            boolean readOnly = "check".equals(args[0]);
-            if (!(readOnly || "apply".equals(args[0]) || "restore".equals(args[0]))) {
+            String operation = args[0];
+            boolean readOnly = "check".equals(operation) || "phoenix-list".equals(operation);
+            if (!(readOnly || "apply".equals(operation) || "restore".equals(operation)
+                    || "phoenix-disable".equals(operation) || "phoenix-restore".equals(operation))) {
                 throw new IllegalArgumentException("Unknown operation");
             }
             try (SQLiteDatabase db = SQLiteDatabase.openDatabase(DATABASE, null,
                     readOnly ? SQLiteDatabase.OPEN_READONLY : SQLiteDatabase.OPEN_READWRITE)) {
-                if (readOnly) {
+                if ("phoenix-list".equals(operation)) {
+                    for (String name : PHOENIX) if (enabled(db, name) == 1) System.out.println(name);
+                } else if ("phoenix-disable".equals(operation) || "phoenix-restore".equals(operation)) {
+                    for (String changed : changePhoenix(db, Arrays.copyOfRange(args, 1, args.length),
+                            "phoenix-disable".equals(operation) ? 0 : 1)) System.out.println(changed);
+                } else if (readOnly) {
                     checkSchema(db);
                     System.out.println("LSPosed settings schema verified; settings unchanged");
                     for (String module : MODULES) System.out.println(snapshot(db, module));
@@ -43,6 +56,34 @@ public final class CameraLspSetup {
             e.printStackTrace(System.err);
             System.exit(1);
         }
+    }
+
+    static int enabled(SQLiteDatabase db, String module) {
+        try (Cursor c = db.rawQuery("SELECT enabled,scope_request_blocked FROM modules_state WHERE module_pkg_name=? AND user_id=0", new String[]{module})) {
+            return c.moveToFirst() ? c.getInt(0) : -1;
+        }
+    }
+
+    static boolean setEnabled(SQLiteDatabase db, String module, int value) {
+        if (enabled(db, module) != 1 - value) return false;
+        db.execSQL("UPDATE modules_state SET enabled=? WHERE module_pkg_name=? AND user_id=0", new Object[]{value, module});
+        if (enabled(db, module) != value) throw new IllegalStateException("Enable-state readback failed: " + module);
+        return true;
+    }
+
+    static TreeSet<String> changePhoenix(SQLiteDatabase db, String[] names, int value) {
+        TreeSet<String> changed = new TreeSet<>();
+        db.beginTransaction();
+        try {
+            for (String name : names) {
+                if (!Arrays.asList(PHOENIX).contains(name)) throw new IllegalArgumentException("Unknown Phoenix module: " + name);
+                if (setEnabled(db, name, value)) changed.add(name);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return changed;
     }
 
     static void checkSchema(SQLiteDatabase db) {
@@ -158,6 +199,7 @@ public final class CameraLspSetup {
                 }
                 System.out.println("configured " + actual);
             }
+            if (setEnabled(db, CLASSIC_STANDALONE, 0)) System.out.println("Disabled standalone Classic LSP for user 0");
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();

@@ -63,12 +63,17 @@ public final class CompatModule implements IXposedHookLoadPackage, IXposedHookZy
                         + "; expected stock 1770; no hooks installed");
                 return;
             }
-            if (moduleApkPath == null) {
-                throw new IllegalStateException("Xposed module APK path is missing");
+            String assets = null;
+            try {
+                if (moduleApkPath == null) throw new IOException("Module APK path missing");
+                moduleArchive = ParcelFileDescriptor.open(new File(moduleApkPath), ParcelFileDescriptor.MODE_READ_ONLY);
+                assets = "/proc/self/fd/" + moduleArchive.getFd();
+            } catch (IOException failure) {
+                Log.e(TAG, "Module resources unavailable", failure);
+                HookDiagnostics.resolving("ModuleResources");
+                HookDiagnostics.resolutionFailed(failure);
             }
-            // Delayed resource reads must use the same APK as the hooks in this process.
-            moduleArchive = ParcelFileDescriptor.open(new File(moduleApkPath), ParcelFileDescriptor.MODE_READ_ONLY);
-            Host host = new Host(lp.classLoader, "/proc/self/fd/" + moduleArchive.getFd());
+            Host host = new Host(lp.classLoader, assets);
             plans = FeatureRegistry.resolve(host, lp.appInfo.dataDir);
         } catch (IOException | NoSuchAlgorithmException | ReflectiveOperationException
                 | RuntimeException | LinkageError failure) {

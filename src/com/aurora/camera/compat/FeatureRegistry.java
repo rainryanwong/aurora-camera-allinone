@@ -80,6 +80,9 @@ public final class FeatureRegistry {
         add(plans, "PhotoFilterPerformance", "拍照滤镜加载与缓存", () -> new com.aurora.camera.compat.filter.PhotoFilterPerformance(host));
         add(plans, "VideoLutQuality229Hooks", "滤镜视频规格", () -> VideoLutQuality229Hooks.resolve(host));
         add(plans, "SlowMotionBatteryHooks", "解除低电量录像限制", () -> SlowMotionBatteryHooks.resolve(host));
+        add(plans, "NewClassicFrameRgb", "徕卡边框彩色高光", () -> new ClassicFrameRgbHooks(host));
+        add(plans, "NewClassicSave", "HDR 原片保存", () -> NewClassicHooks.save(host));
+        add(plans, "NewClassicProvider", "新徕卡经典", NewClassicHooks::providerScope);
         add(plans, "Classic239Hooks", "徕卡经典与场景滤镜", () -> Classic239Hooks.resolve(host));
         add(plans, "TopControls239Hooks", "顶栏、时钟与光圈", () -> TopControls239Hooks.resolve(host));
         add(plans, "Brightness273Hooks", "屏幕亮度提升", () -> Brightness273Hooks.resolve(host));

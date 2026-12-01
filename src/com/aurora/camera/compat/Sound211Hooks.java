@@ -83,7 +83,7 @@ public final class Sound211Hooks {
                         if("camera_click_motor_sound.wav".equals(source))source="camera_click.wav";
                         boolean supplied="camera_click.wav".equals(source)||("hasselblad".equals(style)&&("camera_focus.wav".equals(source)||"camera_fast_burst.wav".equals(source)||"video_record_start.wav".equals(source)||"video_record_end.wav".equals(source)));
                         if(supplied){
-                            try(ZipFile apk=new ZipFile(h.moduleApkPath)){
+                            try(ZipFile apk=new ZipFile(h.requireModuleResources())){
                                 ZipEntry entry=apk.getEntry("assets/aurora-sounds/"+style+"/"+source);
                                 if(entry==null)throw new IllegalStateException("Packaged sound missing: "+path);
                                 try(InputStream input=apk.getInputStream(entry)){p.setResult(decode.invoke(null,input));}

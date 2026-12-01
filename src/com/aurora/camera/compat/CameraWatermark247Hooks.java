@@ -25,7 +25,7 @@ public final class CameraWatermark247Hooks implements HookPlan {
     private String lastParsed;
 
     private CameraWatermark247Hooks(Host host) throws ReflectiveOperationException {
-        assets=new Editor245Assets(host.moduleApkPath);
+        assets=new Editor245Assets(host.requireModuleResources());
         context=host.method("com.xiaomi.camera.basic.Global","getContext");
         parse=host.method("Gg.r","g",File.class,ArrayList.class,boolean.class);
         support=host.method("Gg.O","f"); photoManager=host.type("Gg.T");
@@ -63,6 +63,7 @@ public final class CameraWatermark247Hooks implements HookPlan {
                 Editor245Assets.Publication result=assets.publishLocked(root.getParentFile());
                 available=Collections.unmodifiableSet(new LinkedHashSet<>(result.groups));
                 Log.i(TAG,"verified native photo-watermark resources; created="+result.created+"; groups="+available);
+                if (!result.failures.isEmpty()) Log.e(TAG,"Watermark resources unavailable: "+result.failures);
                 if (!result.conflicts.isEmpty()) Log.e(TAG,"Existing camera watermark conflicts preserved; excluded groups="+result.conflicts);
                 leica.prepare(root);
             }
