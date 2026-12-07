@@ -20,12 +20,9 @@ import java.util.Map;
 final class DirectorPortrait implements HookPlan {
     private static final int DIRECTOR = 164;
     private static final int DIRECTOR_PORTRAIT_LAYOUT = 5;
-    private static final int CONTROL_GAP = 0x7f070cf8;
-    private static final int SHUTTER_GAP = 0x7f070cfa;
+    private static final int CONTROL_GAP = Integer.parseInt(BuildInfo.DIRECTOR_CONTROL_GAP);
+    private static final int SHUTTER_GAP = Integer.parseInt(BuildInfo.DIRECTOR_SHUTTER_GAP);
     private static final float CONTROL_WIDTH_DP = 42.18f;
-    private static final int PARAMETER_LABEL_ROW = 0x7f0b01f3;
-    private static final int PARAMETER_VALUE = 0x7f0b01f7;
-    private static final int AUTO_BADGE = 0x7f0b01f8;
     private static final String APPLIED = "director-portrait-layout";
 
     private final Constructor<?> createControls;
@@ -61,19 +58,19 @@ final class DirectorPortrait implements HookPlan {
     }
 
     private DirectorPortrait(Host host) throws ReflectiveOperationException {
-        Class<?> row = host.type("z4.n");
-        createControls = row.getDeclaredConstructor(ViewGroup.class, boolean.class, host.type("Aa.w"));
+        Class<?> row = host.type(BuildInfo.DIRECTOR_CONTROL_CLASS);
+        createControls = row.getDeclaredConstructor(ViewGroup.class, boolean.class, host.type(BuildInfo.DIRECTOR_CONTROL_PARAM));
         createControls.setAccessible(true);
-        layoutAlerts = host.method("X9.i", "a3");
-        layoutThumbnail = host.method("z4.O", "c", Context.class, int.class, boolean.class);
+        layoutAlerts = host.method(BuildInfo.DIRECTOR_PORTRAIT_ALERT_OWNER, BuildInfo.DIRECTOR_PORTRAIT_ALERT_METHOD);
+        layoutThumbnail = host.method(BuildInfo.DIRECTOR_THUMB_LAYOUT_OWNER, BuildInfo.DIRECTOR_THUMB_LAYOUT_METHOD, Context.class, int.class, boolean.class);
         windowBounds = host.method("K2.b", "g", int.class);
-        controls = host.field("X9.i", "T1");
+        controls = host.field(BuildInfo.DIRECTOR_PORTRAIT_ALERT_OWNER, BuildInfo.DIRECTOR_ALERT_CONTROLS);
         portraitRow = host.field(row, "c");
-        fragmentMode = host.field("com.android.camera.fragment.h", "mCurrentMode");
+        fragmentMode = host.field(BuildInfo.DIRECTOR_FRAGMENT, "mCurrentMode");
 
-        Class<?> manual = host.type("M9.k");
-        buildParameters = host.method(manual, "ms");
-        isLandscape = host.method("com.android.camera.fragment.h", "isLandScape");
+        Class<?> manual = host.type(BuildInfo.DIRECTOR_MANUAL_ROWS_OWNER);
+        buildParameters = host.method(manual, BuildInfo.DIRECTOR_MANUAL_ROWS_METHOD);
+        isLandscape = host.method(BuildInfo.DIRECTOR_FRAGMENT, "isLandScape");
         parametersContext = host.method("androidx.fragment.app.Fragment", "getContext");
         dataConfig = host.method("g2.a", "a");
         component = host.method("Xh.b", "x", Class.class);
@@ -84,13 +81,13 @@ final class DirectorPortrait implements HookPlan {
         parameterPositions = host.field(manual, "j");
         resolution = host.field(videoQuality, "g");
         frameRate = host.field(videoQuality, "h");
-        bindParameter = host.method("N9.c", "w", host.type("com.android.camera.fragment.w"), int.class);
+        bindParameter = host.method(BuildInfo.DIRECTOR_BIND_MANUAL_OWNER, BuildInfo.DIRECTOR_BIND_MANUAL_METHOD, host.type(BuildInfo.DIRECTOR_MANUAL_HOLDER), int.class);
         adapterMode = host.field("R4.D", "c");
         adapterDegree = host.field("R4.D", "f");
         holderView = host.field("androidx.recyclerview.widget.RecyclerView$C", "itemView");
-        whiteBalance = host.type("r2.k1");
-        shutterSpeed = host.type("r2.E0");
-        iso = host.type("r2.M0");
+        whiteBalance = host.type(BuildInfo.DIRECTOR_WB_OWNER);
+        shutterSpeed = host.type(BuildInfo.DIRECTOR_SHUTTER_OWNER);
+        iso = host.type(BuildInfo.DIRECTOR_ISO_OWNER);
     }
 
     @Override public String id() { return "DirectorPortrait"; }
@@ -130,8 +127,8 @@ final class DirectorPortrait implements HookPlan {
             @Override protected void after(MethodHookParam param) throws IllegalAccessException {
                 if (param.hasThrowable() || adapterMode.getInt(param.thisObject) != DIRECTOR) return;
                 View item = (View) holderView.get(param.args[0]);
-                View label = item.findViewById(PARAMETER_LABEL_ROW);
-                TextView value = item.findViewById(PARAMETER_VALUE);
+                View label = item.findViewById(DirectorResources.id(item, "cine_manually_item_bottom_layout"));
+                TextView value = item.findViewById(DirectorResources.id(item, "cine_manually_item_value"));
                 if (label == null || value == null) return;
                 boolean portrait = adapterDegree.getFloat(param.thisObject) % 180f == 0f;
                 LinearLayout card = (LinearLayout) item;
@@ -149,7 +146,7 @@ final class DirectorPortrait implements HookPlan {
                     mark(param);
                 }
                 if (!portrait) return;
-                View badge = item.findViewById(AUTO_BADGE);
+                View badge = item.findViewById(DirectorResources.id(item, "cine_manually_item_value_image"));
                 if (badge.getVisibility() == View.VISIBLE) {
                     Object component = item.getTag();
                     String automatic = whiteBalance.isInstance(component) ? "AWB"

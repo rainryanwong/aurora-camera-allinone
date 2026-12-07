@@ -1,4 +1,6 @@
 package com.aurora.camera.compat.filter;
+import com.aurora.camera.compat.BuildInfo;
+import com.aurora.camera.compat.FilterContract;
 
 import com.aurora.camera.diagnostics.HookDiagnostics;
 
@@ -59,20 +61,20 @@ public final class FilterManager215 {
     private final ExecutorService io=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"AuroraFilterBackup");t.setDaemon(true);return t;});
     public FilterManager215(Host h,LutRuntime229 runtime)throws ReflectiveOperationException {
         this.runtime=runtime;workspace=new FilterWorkspace215(h,runtime);defaults=new PhoenixDefaults257(h,runtime);dialogs=new MiuixDialogs(h);
-        settingsStop=h.method("com.android.camera.CameraPreferenceActivity","onStop");externalNavigation=h.field("com.android.camera.CameraPreferenceActivity","X");
+        settingsStop=h.method("com.android.camera.CameraPreferenceActivity","onStop");externalNavigation=h.field("com.android.camera.CameraPreferenceActivity",BuildInfo.WS_LEAVING);
         settingsAdd=h.method("com.android.camera.fragment.settings.CameraAdvancePreferenceFragment","addCurrentPreferences");
         activityResult=h.method("androidx.fragment.app.m","onActivityResult",int.class,int.class,Intent.class);destroy=h.method("androidx.fragment.app.m","onDestroy");activity=h.method("androidx.fragment.app.Fragment","requireActivity");
         group=h.field("com.android.camera.fragment.settings.b","mPreferenceGroup");find=h.method("androidx.preference.PreferenceGroup","k0",CharSequence.class);add=h.method("androidx.preference.PreferenceGroup","j0",h.type("androidx.preference.Preference"));
         summary=h.method("androidx.preference.Preference","c0",CharSequence.class);title=h.method("androidx.preference.Preference","e0",String.class);key=h.method("androidx.preference.Preference","a0",String.class);click=h.field("androidx.preference.Preference","f");persistent=h.field("androidx.preference.Preference","t");prefOrder=h.field("androidx.preference.Preference","g");clickType=h.type("androidx.preference.Preference$d");
         preference=h.type("miuix.preference.TextPreference").getDeclaredConstructor(Context.class,h.type("android.util.AttributeSet"));preference.setAccessible(true);
         sliding=h.type("miuix.slidingwidget.widget.SlidingButton").getDeclaredConstructor(Context.class,h.type("android.util.AttributeSet"));sliding.setAccessible(true);
-        nativeInit=h.method("com.android.camera.features.mode.capture.a0","It",View.class);nativeResume=h.method("com.android.camera.features.mode.capture.a0","onResume");nativeWorkspace=h.field("U9.M","V");nativeRemove=h.method("U9.a","I",h.type("U9.S"));
+        nativeInit=h.method(BuildInfo.WS_GRID_RESTORE_OWNER,BuildInfo.WS_GRID_INIT_METHOD,View.class);nativeResume=h.method(BuildInfo.WS_GRID_RESTORE_OWNER,"onResume");nativeWorkspace=FilterContract.fieldOfType(h.type(BuildInfo.FILTER_PANEL),h.type("U9.a"));nativeRemove=h.method("U9.a","I",h.type(BuildInfo.FILTER_ROW));
     }
     public void install(){
         workspace.install();
         HookDiagnostics.hookMethod(settingsAdd,new StrictHook(){@Override protected void after(MethodHookParam p)throws Throwable{
             if(p.hasThrowable())return;Object root=group.get(p.thisObject);if(call(find,root,KEY)!=null)return;
-            Object category=call(find,root,"category_advance_setting");if(category==null)throw new IllegalStateException("Laboratory category missing");
+            Object category=call(find,root,"category_advance_setting");if(category==null)category=root;
             Activity owner=(Activity)call(activity,p.thisObject);Object row=preference.newInstance(owner,null);persistent.setBoolean(row,false);prefOrder.setInt(row,-300);call(key,row,KEY);call(title,row,"滤镜管理");call(summary,row,"排序、隐藏、备份和恢复拍照与视频滤镜");
             click.set(row,java.lang.reflect.Proxy.newProxyInstance(clickType.getClassLoader(),new Class<?>[]{clickType},(proxy,m,args)->{
                 if(m.getDeclaringClass()==Object.class){if(m.getName().equals("hashCode"))return System.identityHashCode(proxy);if(m.getName().equals("equals"))return proxy==args[0];return "AuroraCamStyleManagement";}
@@ -90,7 +92,7 @@ public final class FilterManager215 {
                 TextView button=new TextView(owner);button.setText("显示与排序");button.setTextColor(0xff3482ff);button.setTextSize(14);button.setGravity(Gravity.CENTER);button.setContentDescription("滤镜显示与排序");
                 int width=Math.round(112*root.getResources().getDisplayMetrics().density),height=Math.round(48*root.getResources().getDisplayMetrics().density);
                 root.addView(button,new ViewGroup.LayoutParams(width,height));
-                View back=root.findViewById(0x7f0b0464);
+                View back=root.findViewById(root.getResources().getIdentifier("filter_back_button","id",root.getContext().getPackageName()));
                 root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{button.setX(root.getWidth()-width);if(back!=null){int[] a=new int[2],z=new int[2];back.getLocationOnScreen(a);root.getLocationOnScreen(z);button.setY(a[1]-z[1]);}});
                 button.setOnClickListener(v->open(owner,nativeWs));
             }

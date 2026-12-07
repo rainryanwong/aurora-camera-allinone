@@ -47,6 +47,24 @@ public final class AuthVignette239Hooks {
     private static final String PAGE="aurora_auth_page239",EXPERIMENTAL="aurora_auth_experimental239";
     private static final String STRENGTH="aurora_auth_strength239",RANGE="aurora_auth_range239",PROTECT="aurora_auth_protect239",SHAPE="aurora_auth_shape239",ENABLE="aurora_auth_enable239";
     private static final String NOTE_TEXT="暗角着色器需搭配徕卡经典风格选项使用。“跟随原生”选项，着色器调节仅对自带暗角的滤镜生效，如需使用14 Ultra经典风格+全局暗角自定义调节，请在徕卡经典风格中选择13 Ultra 选项。";
+    private static final String MASTER="aurora_auth_master";
+    private static final String STOCK_MARKER="// Aurora AUTH master off\n";
+
+    interface MasterControl {
+        boolean enabled();
+        boolean available();
+        void setEnabled(boolean value);
+    }
+    static MasterControl masterControl;
+    // There is at most one quick panel in a camera process. It releases its listener on dismiss.
+    static Runnable quickPanelRefresh;
+
+    private static final class AppliedFormula {
+        final String body;
+        final boolean enabled;
+        AppliedFormula(String body,String stockBody) {this.body=body;enabled=!body.equals(stockBody);}
+    }
+
     private AuthVignette239Hooks(){}
     public static HookPlan resolve(final Host h)throws ReflectiveOperationException{
         final Method settings=h.method("com.android.camera.fragment.settings.CameraAdvancePreferenceFragment","registerPreferenceListener");
@@ -70,8 +88,9 @@ public final class AuthVignette239Hooks {
             final ExecutorService io=Executors.newSingleThreadExecutor(task->{Thread t=new Thread(task,"AuroraAUTH239");t.setDaemon(true);return t;});
             final Map<Object,Boolean> pages=Collections.synchronizedMap(new WeakHashMap<>());
             boolean busy;
-            String unavailable,template;
-            volatile String body;
+            HookDiagnostics.Operation formulaOperation;
+            String unavailable,template,stockBody;
+            volatile AppliedFormula applied;
             volatile long revision;
             public String id(){return "239.authvignette-native-and-settings";}
             Class<?> type(String name){try{return h.type(name);}catch(ClassNotFoundException failure){throw new IllegalStateException(failure);}}
@@ -89,12 +108,49 @@ public final class AuthVignette239Hooks {
                 if((Boolean)call(f,"isAdded"))Toast.makeText(activity(f),text,Toast.LENGTH_LONG).show();
                 else Log.i("AuroraAUTH241","settings_message page_detached text="+text);
             }
-            String asset()throws IOException{
-                try(ZipFile zip=new ZipFile(h.requireModuleResources());InputStream in=zip.getInputStream(zip.getEntry("assets/auth239/vignette-template.glsl"));ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            String asset(String name)throws IOException{
+                try(ZipFile zip=new ZipFile(h.requireModuleResources());InputStream in=zip.getInputStream(zip.getEntry("assets/auth239/"+name));ByteArrayOutputStream out=new ByteArrayOutputStream()){
                     byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);return new String(out.toByteArray(),StandardCharsets.UTF_8);
                 }
             }
-            void reload()throws IOException{body=new String(Files.readAllBytes(file("colorDark.glsl").toPath()),StandardCharsets.UTF_8);revision++;runtime.changed(revision,body);}
+            String readBody(String name)throws IOException {
+                return new String(Files.readAllBytes(file(name).toPath()),StandardCharsets.UTF_8);
+            }
+            void reload()throws IOException {
+                AppliedFormula next=new AppliedFormula(readBody("colorDark.glsl"),stockBody);
+                applied=next;
+                runtime.changed(++revision,next.body);
+            }
+            boolean masterEnabled(){return applied!=null && applied.enabled;}
+            String enabledBody()throws IOException{
+                try{return readBody(AuthBody241.SAVED_BODY);}
+                catch(NoSuchFileException missing){
+                    // Older backups kept the preferences and imported shader, but omitted the off-state snapshot.
+                    if(custom()){
+                        try{return readBody("custom.glsl");}
+                        catch(NoSuchFileException noCustom){throw new IOException("备份缺少已启用的自定义暗角公式，请恢复包含该公式的备份。",noCustom);}
+                    }
+                    SharedPreferences settings=prefs();
+                    if(settings.contains("strength")||settings.contains("range")||settings.contains("protect")||settings.contains("shape"))
+                        return AuthFormula239.formula(strength(),protect(),range(),shape());
+                    return asset("original.glsl");
+                }
+            }
+            void switchMaster(boolean enable){
+                if(busy || unavailable!=null || enable==masterEnabled())return;
+                operation(null,()->{
+                    // Preserve the exact active formula, including formulas migrated from older installs.
+                    String before=readBody("colorDark.glsl");
+                    if(!enable)atomic(file(AuthBody241.SAVED_BODY),before);
+                    String target=enable?enabledBody():stockBody;
+                    try{request(target);}
+                    catch(Exception failure){
+                        // The native service updates two destinations. Repair both if its ACK failed.
+                        try{request(before);}catch(Exception rollback){failure.addSuppressed(rollback);}
+                        throw failure;
+                    }finally{reload();}
+                },null);
+            }
             void open(Object f,boolean experimental){
                 if(experimental&&own(f)){
                     navigation.openExperimental(f);
@@ -125,12 +181,16 @@ public final class AuthVignette239Hooks {
                 XposedHelpers.setObjectField(p,"e",Proxy.newProxyInstance(h.loader,new Class<?>[]{type("androidx.preference.Preference$c")},(proxy,m,args)->{
                     if(m.getDeclaringClass()==Object.class)return Options229.objectMethod(proxy,m.getName(),args);
                     if(!m.getName().equals("onPreferenceChange"))throw new IllegalStateException(m.toString());
-                    boolean value=(Boolean)args[1];apply(f,strength(),key.equals(PROTECT)?value:protect(),range(),key.equals(SHAPE)?value:shape(),key.equals(ENABLE)?value:custom());return false;
+                    boolean value=(Boolean)args[1];if(key.equals(MASTER)){switchMaster(value);return false;}apply(f,strength(),key.equals(PROTECT)?value:protect(),range(),key.equals(SHAPE)?value:shape(),key.equals(ENABLE)?value:custom());return false;
                 }));call(group,"j0",p);
             }
             void populate(Object f){
                 navigation.preparePage(f,experimental(f));
-                pages.put(f,true);Object screen=XposedHelpers.getObjectField(f,"mPreferenceGroup");if(!experimental(f))notes.addAuth(f,screen,NOTE_TEXT);Object controls=category(f,screen,"aurora_auth_controls239",null);
+                pages.put(f,true);Object screen=XposedHelpers.getObjectField(f,"mPreferenceGroup");if(!experimental(f)){
+                    Object masterGroup=nativePreferences.category(f,screen,"aurora_auth_master_group",null,-2);
+                    toggle(f,masterGroup,MASTER,"暗角自定义","关闭后使用相机原有暗角，保留当前设置",masterEnabled());
+                    notes.addAuth(f,screen,NOTE_TEXT);
+                }Object controls=category(f,screen,"aurora_auth_controls239",null);
                 if(!experimental(f)){
                     row(f,controls,STRENGTH,"暗角强度",strength()+"%",()->slider(f,false));toggle(f,controls,PROTECT,"高光保护","关闭高光保护以实现更符合物理的效果",protect());
                     Object geometry=category(f,screen,"aurora_auth_geometry239","暗角形态调节");row(f,geometry,RANGE,"暗角范围",range()+"%",()->slider(f,true));toggle(f,geometry,SHAPE,"暗角形状调整","原生状态为开启，关闭更符合物理",shape());
@@ -150,16 +210,20 @@ public final class AuthVignette239Hooks {
                 for(Object f:new ArrayList<>(pages.keySet())){
                     if(!(Boolean)call(f,"isAdded"))continue;
                     Object screen=XposedHelpers.getObjectField(f,"mPreferenceGroup");
-                    for(String key:new String[]{STRENGTH,RANGE,PROTECT,SHAPE,ENABLE,"aurora_auth_import239","aurora_auth_delete239","aurora_auth_file239"}){
+                    for(String key:new String[]{MASTER,"aurora_auth_extra_link239",STRENGTH,RANGE,PROTECT,SHAPE,ENABLE,"aurora_auth_import239","aurora_auth_delete239","aurora_auth_file239"}){
                         Object p=call(screen,"k0",key);if(p==null)continue;
+                        if(key.equals(MASTER)){
+                            call(p,"Y",!busy&&unavailable==null);call(p,"setChecked",masterEnabled());continue;
+                        }
                         boolean normal=key.equals(STRENGTH)||key.equals(RANGE)||key.equals(PROTECT)||key.equals(SHAPE);
                         boolean choosing=key.equals("aurora_auth_import239")&&experimental(f)&&documents.pending(f);
-                        call(p,"Y",!busy&&!choosing&&(!normal||!custom())&&(!(key.equals(ENABLE)||key.equals("aurora_auth_delete239"))||!fileName().isEmpty()));
+                        call(p,"Y",masterEnabled()&&!busy&&!choosing&&(!normal||!custom())&&(!(key.equals(ENABLE)||key.equals("aurora_auth_delete239"))||!fileName().isEmpty()));
                         if(key.equals(STRENGTH)||key.equals(RANGE))call(p,"c0",(key.equals(STRENGTH)?strength():range())+"%");
                         if(key.equals(PROTECT)||key.equals(SHAPE)||key.equals(ENABLE))call(p,"setChecked",key.equals(PROTECT)?protect():key.equals(SHAPE)?shape():custom());
                         if(key.equals("aurora_auth_file239"))call(p,"c0",fileName().isEmpty()?"未导入":fileName());
                     }
                 }
+                if(quickPanelRefresh!=null)quickPanelRefresh.run();
             }
             void slider(Object f,boolean radius){
                 Context c=activity(f);LinearLayout content=new LinearLayout(c);content.setOrientation(LinearLayout.VERTICAL);int padding=Math.round(24*c.getResources().getDisplayMetrics().density);content.setPadding(padding,padding/2,padding,padding/2);
@@ -175,10 +239,27 @@ public final class AuthVignette239Hooks {
                 finally{refresh();}
             }
             void operation(Object f,Work work,String success){
+                if(f!=null&&!masterEnabled()){message(f,"暗角自定义已关闭");return;}
                 if(busy)throw new IllegalStateException("AUTH operation already running");busy=true;refresh();
                 io.execute(()->{
-                    String error=null;try{work.run();}catch(Exception failure){Log.e("AuroraAUTH239","operation failed",failure);error=failure.getMessage();}
-                    final String result=error;ui.post(()->{busy=false;refresh();message(f,result==null?success:"操作失败："+result);});
+                    String error=null;
+                    try{
+                        work.run();
+                        formulaOperation.ran();
+                    }catch(Exception failure){
+                        Log.e("AuroraAUTH239","operation failed",failure);
+                        formulaOperation.failed(failure);
+                        error=failure instanceof java.nio.file.NoSuchFileException
+                                ? "找不到暗角公式文件，请到模块 WebUI 查看 AUTH 暗角诊断"
+                                : failure.getLocalizedMessage();
+                        if(error==null||error.isEmpty())error="请到模块 WebUI 查看 AUTH 暗角诊断";
+                    }
+                    final String result=error;ui.post(()->{
+                        busy=false;refresh();
+                        String notice=result==null?success:"操作失败："+result;
+                        if(notice==null)return;
+                        if(f!=null)message(f,notice);else Toast.makeText(app(),notice,Toast.LENGTH_LONG).show();
+                    });
                 });
             }
             void apply(Object f,int strength,boolean protect,int range,boolean shape,boolean custom){operation(f,()->{
@@ -254,8 +335,16 @@ public final class AuthVignette239Hooks {
                 XposedHelpers.setAdditionalInstanceField(renderer,"aurora.auth239.time",time);
             }
             public void install(){
-                try{unavailable=AuthReadiness239.check();template=asset();if(unavailable==null)reload();}
+                formulaOperation=HookDiagnostics.operation("暗角公式设置");
+                formulaOperation.registered();
+                try{unavailable=AuthReadiness239.check();template=asset("vignette-template.glsl");
+                    stockBody=AuthBody241.normalize(STOCK_MARKER+asset("original.glsl"));if(unavailable==null)reload();}
                 catch(Exception failure){unavailable="AUTH 原生组件读取失败："+failure.getMessage();Log.e("AuroraAUTH239",unavailable,failure);}
+                masterControl=new MasterControl(){
+                    public boolean enabled(){return masterEnabled();}
+                    public boolean available(){return unavailable==null&&!busy;}
+                    public void setEnabled(boolean value){switchMaster(value);}
+                };
                 // After callbacks run in reverse priority order: Classic's 50 runs first.
                 HookDiagnostics.hookMethod(settings,new StrictHook(100){@Override protected void after(MethodHookParam p){if(!p.hasThrowable())entry(p.thisObject);}});
                 notes.install();
@@ -273,11 +362,15 @@ public final class AuthVignette239Hooks {
                 if(unavailable!=null){String blocked="AuroraAUTH248 hooks_blocked reason="+unavailable;Log.w("AuroraAUTH239",blocked+"; native hooks not registered");XposedBridge.log(blocked);return;}
                 HookDiagnostics.hookMethod(library,new StrictHook(){@Override protected void before(MethodHookParam p){if(p.thisObject==h.loader&&"MiFilterSDK".equals(p.args[0])){String path=h.requireModuleResources()+"!/lib/arm64-v8a/libMiFilterSDK.so";Log.i("AuroraAUTH241","preview_library_resolved path="+path);p.setResult(path);}}});
                 runtime.install();
-                HookDiagnostics.hookMethod(shaderSource,new StrictHook(){@Override protected void before(MethodHookParam p){p.setResult(AuthFormula239.preview(template,body));}});
-                HookDiagnostics.hookMethod(shaderInit,new StrictHook(){@Override protected void after(MethodHookParam p){if(!p.hasThrowable()){initializeUniforms(p.thisObject);XposedHelpers.setAdditionalInstanceField(p.thisObject,"aurora.auth239.revision",revision);}else Log.e("AuroraAUTH248","java_shader_compile_failed "+runtime.identity(),p.getThrowable());}});
+                HookDiagnostics.hookMethod(shaderSource,new StrictHook(){@Override protected void before(MethodHookParam p){AppliedFormula current=applied;
+                    XposedHelpers.setAdditionalInstanceField(p.thisObject,"aurora.auth239.applied",current);
+                    if(current.enabled)p.setResult(AuthFormula239.preview(template,current.body));}});
+                HookDiagnostics.hookMethod(shaderInit,new StrictHook(){@Override protected void after(MethodHookParam p){if(!p.hasThrowable()){AppliedFormula source=(AppliedFormula)XposedHelpers.getAdditionalInstanceField(p.thisObject,"aurora.auth239.applied");
+                    if(source!=null&&source.enabled)initializeUniforms(p.thisObject);
+                    else XposedHelpers.removeAdditionalInstanceField(p.thisObject,"aurora.auth239.time");}else Log.e("AuroraAUTH248","java_shader_compile_failed "+runtime.identity(),p.getThrowable());}});
                 HookDiagnostics.hookMethod(shaderDraw,new StrictHook(){@Override protected void before(MethodHookParam p)throws Throwable{
-                    Object previous=XposedHelpers.getAdditionalInstanceField(p.thisObject,"aurora.auth239.revision");
-                    if(previous!=null&&(Long)previous!=revision){int program=(Integer)XposedHelpers.getObjectField(p.thisObject,"j");XposedHelpers.callStaticMethod(type("com.xiaomi.gl.MIGL"),"glDeleteProgram",program,"AUTH239");shaderInit.invoke(p.thisObject);}
+                    Object previous=XposedHelpers.getAdditionalInstanceField(p.thisObject,"aurora.auth239.applied");
+                    if(previous!=null&&previous!=applied){int program=(Integer)XposedHelpers.getObjectField(p.thisObject,"j");XposedHelpers.callStaticMethod(type("com.xiaomi.gl.MIGL"),"glDeleteProgram",program,"AUTH239");shaderInit.invoke(p.thisObject);}
                     Integer time=(Integer)XposedHelpers.getAdditionalInstanceField(p.thisObject,"aurora.auth239.time");
                     if(time!=null&&time>=0){
                         GLES20.glUseProgram((Integer)XposedHelpers.getObjectField(p.thisObject,"j"));

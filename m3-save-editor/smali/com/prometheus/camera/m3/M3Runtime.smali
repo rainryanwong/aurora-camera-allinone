@@ -382,7 +382,12 @@
     invoke-static {p1, v0}, Lcom/prometheus/camera/m3/M3PreviewShader;->install(Ljava/lang/ClassLoader;Ljava/util/function/BooleanSupplier;)V
 
     .line 49
-    invoke-static {p1}, Lcom/prometheus/camera/m3/M3SaveBridge;->install(Ljava/lang/ClassLoader;)V
+    invoke-static {}, Landroid/app/AndroidAppHelper;->currentApplication()Landroid/app/Application;
+    move-result-object v0
+    invoke-virtual {v0}, Landroid/app/Application;->getApplicationInfo()Landroid/content/pm/ApplicationInfo;
+    move-result-object v0
+    iget-object v0, v0, Landroid/content/pm/ApplicationInfo;->dataDir:Ljava/lang/String;
+    invoke-static {v0, p1}, Lcom/prometheus/camera/m3/M3SaveBridge;->install(Ljava/lang/String;Ljava/lang/ClassLoader;)V
 
     .line 50
     invoke-static {p1}, Lcom/prometheus/camera/m3/M3Thumbnail;->install(Ljava/lang/ClassLoader;)V

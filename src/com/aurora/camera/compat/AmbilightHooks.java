@@ -43,8 +43,8 @@ public final class AmbilightHooks {
         final Class<?> failureListener = host.type(P + "tasks.OnFailureListener");
         final Class<?> splitException = host.type(P + "splitinstall.SplitInstallException");
         final Class<?> sessionState = host.type(P + "splitinstall.SplitInstallSessionState");
-        final Class<?> installer = host.type("r6.f1");
-        final Class<?> installerListener = host.type("r6.f1$a");
+        final Class<?> installer = host.type(BuildInfo.SPLIT_INSTALL_OWNER);
+        final Class<?> installerListener = host.type(BuildInfo.SPLIT_INSTALL_OWNER + "$a");
 
         final Method configStream = exact(host, Q + "splitrequest.splitinfo.SplitInfoManagerImpl",
                 "createInputStreamFromAssets", InputStream.class, true, Context.class, String.class);
@@ -80,9 +80,9 @@ public final class AmbilightHooks {
                 || installManager.getType() != host.type(P + "splitinstall.SplitInstallManager")) {
             throw new NoSuchFieldException("Ambilight r6.f1 owner/context/task/listener contract");
         }
-        final Method enter = exact(host, installer, "eh", host.type("miuix.appcompat.app.l"),
+        final Method enter = exact(host, installer, BuildInfo.SPLIT_ENTRY_METHOD, host.type("miuix.appcompat.app.l"),
                 false, String.class, Context.class, boolean.class, Runnable.class);
-        final Method install = exact(host, installer, "o0", boolean.class, false, String.class);
+        final Method install = exact(host, installer, BuildInfo.SPLIT_INSTALL_METHOD, boolean.class, false, String.class);
         final Method start = exact(host, P + "splitinstall.SplitInstallManagerImpl", "startInstall",
                 splitTask, false, host.type(P + "splitinstall.SplitInstallRequest"));
         final Method addFailure = exact(host, splitTask, "addOnFailureListener", splitTask,

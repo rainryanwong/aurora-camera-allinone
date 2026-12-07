@@ -10,8 +10,10 @@ sh "$MODDIR/init-formula.sh"
 root_same_file "$MODDIR/payload/libMiPhotoFilter.so" /odm/lib64/libMiPhotoFilter.so
 # The normal filter factory uses the donor Candy backend through AuroraBridge.
 # The old stock-library mount alone cannot establish the active AUTH pair.
-root_same_file "$MODDIR/../system/vendor/lib64/libAuroraCandy.so" /vendor/lib64/libAuroraCandy.so ||
-    "$BB" cmp -s "$MODDIR/../system/vendor/lib64/libAuroraCandy.so" /vendor/lib64/libAuroraCandy.so
+root_vendor_library_matches "$MODDIR/.." libAuroraCandy.so /vendor/lib64/libAuroraCandy.so || {
+    echo 'AUTH donor library missing or mismatched in vendor'
+    exit 1
+}
 APP=/data/user/0/com.android.camera/files/phoenix-vignette
 VENDOR=/data/vendor/camera/phoenix-vignette
 export PHOENIX_APP_OWNER="$(/system/bin/stat -c %u:%g "${APP%/*}")"

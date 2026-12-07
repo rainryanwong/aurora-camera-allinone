@@ -3,6 +3,7 @@ package com.aurora.camera.compat.lens;
 import com.aurora.camera.diagnostics.HookDiagnostics;
 
 import com.aurora.camera.compat.Host;
+import com.aurora.camera.compat.BuildInfo;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -21,24 +22,24 @@ public final class DataZoomPort {
     private static final String PREVIOUS="aurora.compat.lens.zoom.previous";
 
     public DataZoomPort(Host h) throws ReflectiveOperationException {
-        outer=h.method("com.android.camera.data.data.i","T",int.class,boolean.class);
-        source=h.method("com.android.camera.data.data.i","S",int.class);
+        outer=h.method(BuildInfo.LENS_ROUTE_ZOOM_STOPS_OWNER,BuildInfo.LENS_ROUTE_ZOOM_STOPS_METHOD,int.class,boolean.class);
+        source=h.method(BuildInfo.LENS_ROUTE_ZOOM_SOURCE_OWNER,BuildInfo.LENS_ROUTE_ZOOM_SOURCE_METHOD,int.class);
         repository=h.method("g2.a","j"); component=h.method("Xh.b","x",Class.class);
-        running=h.method("g2.a","g"); rear=h.method("u2.Y","L"); front=h.method("u2.Y","N");
-        cropType=h.type("v2.x0"); restrictionType=h.type("v2.D0");
-        cropOn=h.method(cropType,"y",int.class); cropFactor=h.method(cropType,"t",String.class);
-        cropValue=h.method("com.android.camera.data.data.x","m");
-        hardware=h.method("l9.h","r3"); featureProvider=h.method("Pe.b","D"); feature=h.method("Pe.b","I2");
-        restricted=h.method("com.android.camera.data.data.i","M0",int.class);
-        roles=h.method("v6.f","R"); roleProvider=h.field("v6.f","a");
+        running=h.method("g2.a","g"); rear=h.method(BuildInfo.LENS_ROUTE_REAR_OWNER,BuildInfo.LENS_ROUTE_REAR_METHOD); front=h.method(BuildInfo.LENS_ROUTE_REAR_OWNER,"N");
+        cropType=h.type(BuildInfo.LENS_ROUTE_CROP_ON_OWNER); restrictionType=h.type(BuildInfo.LENS_ROUTE_RESTRICTION_OWNER);
+        cropOn=h.method(cropType,BuildInfo.LENS_ROUTE_CROP_ON_METHOD,int.class); cropFactor=h.method(cropType,"t",String.class);
+        cropValue=h.method(BuildInfo.LENS_ROUTE_CROP_TOKEN_OWNER,BuildInfo.LENS_ROUTE_CROP_TOKEN_METHOD);
+        hardware=h.method("l9.h","r3"); featureProvider=h.method("Pe.b","D"); feature=h.method(BuildInfo.LENS_ROUTE_ZOOM_FEATURE_OWNER,BuildInfo.LENS_ROUTE_ZOOM_FEATURE_METHOD);
+        restricted=h.method(BuildInfo.LENS_ROUTE_ZOOM_STOPS_OWNER,"M0",int.class);
+        roles=h.method(BuildInfo.DIRECTOR_CAMERAS_OWNER,"R"); roleProvider=h.field(BuildInfo.DIRECTOR_CAMERAS_OWNER,"a");
         standaloneSupported=h.method("v6.a","v"); teleSupported=h.method("v6.a","f");
         standaloneZoom=h.method("Kr.i","i"); teleZoom=h.method("Kr.i","h");
-        restrictionOn=h.method(restrictionType,"r");
-        normalize=h.method("com.android.camera.data.data.i","k",List.class);
-        toArray=h.method("Lr.d","k",List.class);
-        firstExcluded=h.method("com.android.camera.data.data.i","f",int.class,boolean.class);
-        secondExcluded=h.method("com.android.camera.data.data.i","e",int.class,boolean.class);
-        cameraGrip=h.field("com.android.camera.Camera","X1"); gripController=h.field("X5.d","b");
+        restrictionOn=h.method(restrictionType,BuildInfo.LENS_ROUTE_RESTRICTION_METHOD);
+        normalize=h.method(BuildInfo.LENS_ROUTE_ZOOM_STOPS_OWNER,"k",List.class);
+        toArray=h.method(BuildInfo.LENS_ROUTE_ZOOM_ARRAY_OWNER,BuildInfo.LENS_ROUTE_ZOOM_ARRAY_METHOD,List.class);
+        firstExcluded=h.method(BuildInfo.LENS_ROUTE_ZOOM_STOPS_OWNER,"f",int.class,boolean.class);
+        secondExcluded=h.method(BuildInfo.LENS_ROUTE_ZOOM_STOPS_OWNER,"e",int.class,boolean.class);
+        cameraGrip=h.field("com.android.camera.Camera",BuildInfo.LENS_ROUTE_GRIP_FIELD); gripController=h.field("X5.d","b");
         caller=new NativeCaller(h.loader);
     }
 

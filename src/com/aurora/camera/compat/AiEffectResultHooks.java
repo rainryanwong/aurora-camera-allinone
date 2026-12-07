@@ -18,6 +18,7 @@ public final class AiEffectResultHooks {
     private static final String INIT_SCOPE = "aurora.compat.ai.effectInitScope";
     private AiEffectResultHooks() {}
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
+        if (!BuildInfo.LEGACY_CAMERA) return currentStock(host);
         final Class<?> fragment = host.type("com.android.camera.features.mode.ai.FragmentAi");
         final Class<?> listType = host.type("z3.b");
         final Method result = host.method(fragment, "j5", listType);
@@ -129,6 +130,59 @@ public final class AiEffectResultHooks {
                             // Reflection adds this wrapper; the original callback did not.
                             throw failure.getCause();
                         }
+                    }
+                });
+            }
+        };
+    }
+
+    private static HookPlan currentStock(Host host) throws ReflectiveOperationException {
+        Class<?> fragment = host.type(BuildInfo.AI_RESULT_OWNER);
+        Method result = host.method(fragment, BuildInfo.AI_RESULT_METHOD, host.type("z3.b"));
+        Method open = host.method(fragment, BuildInfo.AI_RESULT_OPEN_METHOD);
+        Method defaults = host.method(fragment, BuildInfo.AI_RESULT_DEFAULTS_METHOD);
+        Method refresh = host.method(fragment, BuildInfo.AI_RESULT_REFRESH, int.class, boolean.class);
+        Field current = host.field(fragment, BuildInfo.AI_RESULT_CURRENT);
+        Field overlay = host.field(fragment, "H");
+        return new HookPlan() {
+            final ThreadLocal<InitFrame> opening = new ThreadLocal<>();
+            @Override public String id() { return "ai-effect-result"; }
+            @Override public void install() {
+                // 2230 owns lifecycle, task cancellation and callbacks. Restore only a list
+                // cleared by a null result on this same fragment.
+                HookDiagnostics.hookMethod(result, new StrictHook() {
+                    @Override protected void before(MethodHookParam p) throws Throwable {
+                        if (p.args[0] == null) p.setObjectExtra(INIT_SCOPE, current.get(p.thisObject));
+                    }
+                    @Override protected void after(MethodHookParam p) throws Throwable {
+                        Object previous = p.getObjectExtra(INIT_SCOPE);
+                        if (!p.hasThrowable() && previous != null && current.get(p.thisObject) == null) {
+                            current.set(p.thisObject, previous);
+                            refresh.invoke(p.thisObject, 0, false);
+                        }
+                    }
+                });
+                HookDiagnostics.hookMethod(open, new StrictHook() {
+                    @Override protected void before(MethodHookParam p) {
+                        InitFrame frame = new InitFrame(p.thisObject, opening.get());
+                        opening.set(frame);
+                        p.setObjectExtra(INIT_SCOPE, frame);
+                    }
+                    @Override protected void after(MethodHookParam p) throws Throwable {
+                        InitFrame frame = (InitFrame)p.getObjectExtra(INIT_SCOPE);
+                        if (frame.previous == null) opening.remove(); else opening.set(frame.previous);
+                        if (!p.hasThrowable() && frame.reachedSelection) {
+                            View button = (View)overlay.get(p.thisObject);
+                            if (button != null) button.setAlpha(1.0f);
+                        }
+                    }
+                });
+                HookDiagnostics.hookMethod(refresh, new StrictHook() {
+                    @Override protected void before(MethodHookParam p) throws Throwable {
+                        InitFrame frame = opening.get();
+                        if (frame == null || frame.owner != p.thisObject) return;
+                        if (current.get(p.thisObject) == null) current.set(p.thisObject, defaults.invoke(p.thisObject));
+                        frame.reachedSelection = true;
                     }
                 });
             }

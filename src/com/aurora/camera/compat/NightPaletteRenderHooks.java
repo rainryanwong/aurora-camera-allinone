@@ -11,13 +11,17 @@ public final class NightPaletteRenderHooks {
     public static HookPlan resolve(Host h)throws ReflectiveOperationException{
         final String night="com.android.camera.features.mode.night.photo.NightModule";
         final Method create=h.method(night,"onRenderEngineCreate"),destroy=h.method(night,"onRenderEngineDestroy");
-        final Field mode=h.field("com.android.camera.module.u","mModuleIndex");
-        final Field callback=h.field("com.android.camera.module.u","mCallback");
-        final Method engine=h.method("com.android.camera.module.b0","fi");
-        final Method supported=h.method("com.android.camera.data.data.F","R0");
-        final Field pictureStyle=h.field("Ku.d","P");
-        final Field[] filters={h.field("Ku.d","h"),h.field("Ku.d","i"),h.field("Ku.d","j"),h.field("Ku.d","f")};
-        final Method add=h.method("F8.j","V0",h.type("Ku.d")),remove=h.method("F8.j","c1",h.type("Ku.d"));
+        final Field mode=h.field(BuildInfo.IMAGE_RENDER_BASE_OWNER,"mModuleIndex");
+        final Field callback=h.field(BuildInfo.IMAGE_RENDER_BASE_OWNER,"mCallback");
+        final Method engine=h.method(BuildInfo.IMAGE_RENDER_ENGINE_OWNER,BuildInfo.IMAGE_RENDER_ENGINE_METHOD);
+        final Method supported=h.method(BuildInfo.IMAGE_RENDER_STYLE_OWNER,BuildInfo.IMAGE_RENDER_STYLE_METHOD);
+        Class<? extends Enum> kind=h.type("Ku.d").asSubclass(Enum.class);
+        final Object pictureStyle=Enum.valueOf(kind,"RENDERER_TYPE_PICTURE_STYLE");
+        final Object[] filters={
+                Enum.valueOf(kind,"RENDERER_SOFT_FOCUS"), Enum.valueOf(kind,"RENDERER_BLACK_SOFT"),
+                Enum.valueOf(kind,"RENDERER_WHITE_SOFT"), Enum.valueOf(kind,"RENDERER_FILTER")
+        };
+        final Method add=h.method(BuildInfo.IMAGE_RENDER_ADD_OWNER,BuildInfo.IMAGE_RENDER_ADD_METHOD,h.type("Ku.d")),remove=h.method(BuildInfo.IMAGE_RENDER_REMOVE_OWNER,BuildInfo.IMAGE_RENDER_REMOVE_METHOD,h.type("Ku.d"));
         return new HookPlan(){
             public String id(){return "214.night-native-filter-renderers";}
             public void install(){
@@ -28,17 +32,17 @@ public final class NightPaletteRenderHooks {
                         if(owner==null)return;
                         Object render=engine.invoke(owner);
                         if(render==null)return;
-                        // e0 updates Ku.d.f; attribute updates do not put a node
-                        // in the local preview graph. Photo also registers h/i/j
+                        // Updating a filter attribute does not put its node
+                        // in the local preview graph. Photo also registers these nodes
                         // for its built-in soft-focus filter consumers.
-                        for(Field filter:filters)add.invoke(render,filter.get(null));
-                        if((Boolean)supported.invoke(null))add.invoke(render,pictureStyle.get(null));
+                        for(Object filter:filters)add.invoke(render,filter);
+                        if((Boolean)supported.invoke(null))add.invoke(render,pictureStyle);
                     }
                 });
                 HookDiagnostics.hookMethod(destroy,new StrictHook(){
                     @Override protected void after(MethodHookParam p)throws Throwable{
                         if(p.hasThrowable()||mode.getInt(p.thisObject)!=173)return;
-                        // Native CaptureModule removes P unconditionally: global
+                        // CaptureModule removes picture style unconditionally: global
                         // palette qualification can change before old mode teardown.
                         Object owner=callback.get(p.thisObject);
                         // Native teardown explicitly permits an already-detached
@@ -46,8 +50,8 @@ public final class NightPaletteRenderHooks {
                         if(owner==null)return;
                         Object render=engine.invoke(owner);
                         if(render==null)return;
-                        for(Field filter:filters)remove.invoke(render,filter.get(null));
-                        remove.invoke(render,pictureStyle.get(null));
+                        for(Object filter:filters)remove.invoke(render,filter);
+                        remove.invoke(render,pictureStyle);
                     }
                 });
             }

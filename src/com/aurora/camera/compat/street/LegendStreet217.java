@@ -7,6 +7,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
+import com.aurora.camera.compat.BuildInfo;
 import com.aurora.camera.compat.Host;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -41,8 +42,8 @@ public final class LegendStreet217 {
     public LegendStreet217(Host h,Object owner,View root)throws Exception {
         this.owner=owner;context=root.getContext();module=android.content.res.XModuleResources.createInstance(h.requireModuleResources(),null);module.updateConfiguration(context.getResources().getConfiguration(),context.getResources().getDisplayMetrics());density=context.getResources().getDisplayMetrics().density;
         config=h.method("g2.a","a");component=h.method("Xh.b","x",Class.class);value=h.method("com.android.camera.data.data.c","getComponentValue",int.class);
-        focusType=h.type("r2.b0");evType=h.type("r2.F0");auto=h.method(focusType,"isSwitchOn",int.class);icon=h.method("r2.m","o");cvComponent=h.field("q4.h","t");
-        oldFocus=(View)h.field("q4.u","Q").get(owner);oldEv=(View)h.field("q4.u","R").get(owner);oldFilter=(View)h.field("q4.u","S").get(owner);oldCv=(View)h.field("q4.u","T").get(owner);
+        focusType=h.type(BuildInfo.ST_DEPTH_OWNER);evType=h.type(BuildInfo.ST_EV);auto=h.method(focusType,"isSwitchOn",int.class);icon=h.method(BuildInfo.NS_ICON_OWNER,BuildInfo.NS_ICON_METHOD);cvComponent=h.field(BuildInfo.ST_BASE,"t");
+        oldFocus=(View)h.field(BuildInfo.ST_PANEL,BuildInfo.ST_FOCUS).get(owner);oldEv=(View)h.field(BuildInfo.ST_PANEL,BuildInfo.ST_EXPOSURE).get(owner);oldFilter=(View)h.field(BuildInfo.ST_PANEL,BuildInfo.ST_FILTER).get(owner);oldCv=(View)h.field(BuildInfo.ST_PANEL,BuildInfo.ST_CV).get(owner);
         FrameLayout container=(FrameLayout)root.findViewById(0x7f0b03b8);
         View menu=root.findViewById(0x7f0b03c6),close=root.findViewById(0x7f0b03bd),thumbnail=root.findViewById(0x7f0b03bc),shutter=root.findViewById(0x7f0b03b7);
         originalTop=(View)menu.getParent();originalBottom=root.findViewById(0x7f0b03b3);topVisibility=originalTop.getVisibility();bottomVisibility=originalBottom.getVisibility();originalTop.setVisibility(View.GONE);originalBottom.setVisibility(View.GONE);originalBottom.setId(View.NO_ID);

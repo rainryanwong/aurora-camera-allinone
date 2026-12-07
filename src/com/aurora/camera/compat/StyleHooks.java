@@ -60,9 +60,9 @@ public final class StyleHooks {
 
     private static Runnable prepareAiMenuGesture(Host host) throws ReflectiveOperationException {
         Class<?> ai = host.type("com.android.camera.features.mode.ai.AiModule");
-        Method gesture = host.method("r6.W", "u9", android.view.MotionEvent.class, float.class);
-        Method module = host.method("r6.W", "ja");
-        Method busy = host.method("r6.W", "Wa");
+        Method gesture = host.method(BuildInfo.AM_GESTURE_OWNER, BuildInfo.AM_GESTURE_METHOD, android.view.MotionEvent.class, float.class);
+        Method module = host.method(BuildInfo.FR_ACTIVE_OWNER, BuildInfo.FR_ACTIVE_METHOD);
+        Method busy = host.method(BuildInfo.AM_BUSY_OWNER, BuildInfo.AM_BUSY_METHOD);
         Method panels = host.method("R6.j0", "a");
         Method hasPanel = host.method("R6.j0", "e", int.class, int.class);
         Method panelList = host.method("R6.j0", "b", int.class);
@@ -70,10 +70,10 @@ public final class StyleHooks {
         Method split = host.method("K2.b", "W");
         Method bounds = host.method("K2.b", "o", int.class);
         Method zoomPanel = host.method("W6.c", "a");
-        Method zoomOpen = host.method("W6.c", "Ce");
+        Method zoomOpen = host.method(BuildInfo.AM_ZOOM_OWNER, BuildInfo.AM_ZOOM_METHOD);
         Method menuPanel = host.method("R6.s1", "a");
         Method showing = host.method("T6.a", "isShowing");
-        Method close = host.method("T6.a", "bq", int.class, int.class);
+        Method close = host.method(BuildInfo.AM_CLOSE_OWNER, BuildInfo.AM_CLOSE_METHOD, int.class, int.class);
         return () -> HookDiagnostics.hookMethod(gesture, new StrictHook() {
             @Override protected void after(MethodHookParam p) throws ReflectiveOperationException {
                 if (p.hasThrowable() || (boolean) p.getResult()
@@ -230,7 +230,7 @@ public final class StyleHooks {
                 });
                 HookDiagnostics.hookMethod(r.method("dropdown.bind"),new Hook(){
                     @Override void before(MethodHookParam p)throws Throwable{
-                        if(r.integer("dropdown.kind",p.thisObject)!=4||!r.type("r2.m").isInstance(p.args[0]))return;
+                        if(!r.type("r2.m").isInstance(p.args[0]))return;
                         Object owner=r.get("dropdown.owner",p.thisObject);
                         if(!r.type("com.android.camera.fragment.top.secondmenu.CvTypeSecondMenu").isInstance(owner))return;
                         p.setObjectExtra(PREVIOUS,dropdown.get());p.setObjectExtra(PREVIOUS+".entered",true);

@@ -19,6 +19,7 @@ if root_same_file "$LIB" "$TARGET"; then
     echo 'AUTH photo library already mounted'
     exit 0
 fi
+[ -z "$(root_mount_id "$TARGET")" ] || fail 'another mount already supplies the AUTH photo library'
 chcon "$(/system/bin/stat -c %C "$TARGET")" "$LIB" || fail 'label AUTH photo library'
 "$BB" mount -o bind "$LIB" "$TARGET" || fail 'mount AUTH photo library'
 mount_id=$(root_mount_id "$TARGET")

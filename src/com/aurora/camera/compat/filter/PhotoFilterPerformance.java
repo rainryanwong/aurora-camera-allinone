@@ -1,4 +1,5 @@
 package com.aurora.camera.compat.filter;
+import com.aurora.camera.compat.BuildInfo;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -10,6 +11,7 @@ import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.StrictHook;
 import com.aurora.camera.diagnostics.HookDiagnostics;
 import java.io.IOException;
+import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -37,20 +39,29 @@ public final class PhotoFilterPerformance implements HookPlan {
     private final boolean[] prepared = new boolean[2];
     private final Map<Object, Boolean> pendingPanels = new WeakHashMap<>();
     private final ThreadLocal<Boolean> candyRender = new ThreadLocal<>();
-    private final Map<String, WeakReference<Bitmap>> decoded = new HashMap<>();
+    private final Map<String, CachedBitmap> decoded = new HashMap<>();
+    private final ReferenceQueue<Bitmap> collected = new ReferenceQueue<>();
+
+    private static final class CachedBitmap extends WeakReference<Bitmap> {
+        final String name;
+        CachedBitmap(String name, Bitmap bitmap, ReferenceQueue<Bitmap> queue) {
+            super(bitmap, queue);
+            this.name = name;
+        }
+    }
 
     public PhotoFilterPerformance(Host host) throws ReflectiveOperationException {
         workspace = new FilterWorkspace215(host);
         firstFrame = host.method("com.android.camera.features.mode.capture.CaptureModule",
                 "notifyFirstFrameArrived", int.class);
-        open = host.method("com.android.camera.features.mode.capture.T", "Ot");
+        open = host.method(BuildInfo.WS_SHOW_OWNER, BuildInfo.WS_OPEN_METHOD);
         resumed = host.method("androidx.fragment.app.Fragment", "isResumed");
-        panelMode = host.field("com.android.camera.fragment.h", "mCurrentMode");
-        rearPanel = host.type("com.android.camera.features.mode.capture.X");
-        frontPanel = host.type("com.android.camera.features.mode.capture.W");
+        panelMode = host.field(BuildInfo.WS_FRAGMENT, "mCurrentMode");
+        rearPanel = host.type(BuildInfo.WS_REAR_PANEL);
+        frontPanel = host.type(BuildInfo.WS_FRONT_PANEL);
         findIndex = host.method("U9.a", "B", workspace.rowClass);
         renderer = host.type("Tu.j");
-        render = host.method("Tu.h", "g", host.type("Iu.w"));
+        render = host.method("Tu.h", "g", host.type(BuildInfo.WS_RENDER_ARG));
         loadBitmap = host.method("com.xiaomi.utils.OpenGl3dUtils", "a",
                 Context.class, String.class, boolean.class, boolean.class);
         lutDebugMode = host.field("Nu.i", "a");
@@ -162,7 +173,10 @@ public final class PhotoFilterPerformance implements HookPlan {
                         param.setResult(bitmap);
                         return;
                     }
-                    decoded.values().removeIf(ref -> ref.get() == null);
+                    CachedBitmap expired;
+                    while ((expired = (CachedBitmap) collected.poll()) != null) {
+                        if (decoded.get(expired.name) == expired) decoded.remove(expired.name);
+                    }
                 }
                 param.setObjectExtra(KEY, key);
             }
@@ -170,7 +184,7 @@ public final class PhotoFilterPerformance implements HookPlan {
                 String key = (String) param.getObjectExtra(KEY);
                 if (key != null && !param.hasThrowable() && param.getResult() instanceof Bitmap) {
                     synchronized (decoded) {
-                        decoded.put(key, new WeakReference<>((Bitmap) param.getResult()));
+                        decoded.put(key, new CachedBitmap(key, (Bitmap) param.getResult(), collected));
                     }
                 }
             }

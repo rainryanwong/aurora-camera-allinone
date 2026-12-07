@@ -17,31 +17,40 @@ public final class TopControls239Hooks {
     private static final int CCLOCK=215, APERTURE=3392;
     private TopControls239Hooks(){}
     public static HookPlan resolve(final Host h)throws ReflectiveOperationException{
-        final Method factory=h.method("X9.w5","E",int.class);
-        final Method available=h.method("u2.y","T",int.class,ArrayList.class);
-        final Method rows=h.method("u2.y","Y",ArrayList.class,boolean.class);
-        final Method defaults=h.method("Y9.O","f",int.class,java.util.Optional.class);
+        boolean legacy=BuildInfo.LEGACY_CAMERA;
+        String menu=legacy ? "u2.y" : "u2.u";
+        String dispatch=legacy ? "fk" : "mk";
+        String updateTray=legacy ? "y9" : "E9";
+        int title=h.field("Rh.e","cclock_format").getInt(null);
+        final Method factory=h.method(BuildInfo.DIRECTOR_BUILD_ITEM_OWNER,BuildInfo.DIRECTOR_BUILD_ITEM_METHOD,int.class);
+        final Method available=h.method(menu,"T",int.class,ArrayList.class);
+        final Method rows=h.method(menu,"Y",ArrayList.class,boolean.class);
+        final Method defaults=h.method(BuildInfo.DIRECTOR_DEFAULT_LAYOUT_OWNER,BuildInfo.DIRECTOR_DEFAULT_LAYOUT_METHOD,int.class,java.util.Optional.class);
         h.type("b5.j$a").getDeclaredConstructor();h.method("b5.j$a","a");
-        h.method("R6.D","a");h.method("R6.D","fk",int.class);
-        final Method apertureRefresh=h.method("U1.b","Vg");
+        h.method("R6.D","a");h.method("R6.D",dispatch,int.class);
+        final Method apertureRefresh=h.method(legacy ? "U1.b" : "U1.c",legacy ? "Vg" : "ch");
         final Method tray=h.method("R6.s1","a");
-        h.type("M1.c").getDeclaredConstructor(int.class);
+        h.method("R6.s1",updateTray);
+        final PhysicalApertureTopIcon physicalIcon=legacy?null:new PhysicalApertureTopIcon(h);
         final Class<?> rowType=h.type("com.android.camera.data.data.d");
         // R8 inlines every stock row constructor; reflection has no <init>.
         Class<?> unsafeType=Class.forName("sun.misc.Unsafe");
         java.lang.reflect.Field singleton=unsafeType.getDeclaredField("theUnsafe");singleton.setAccessible(true);
         final Object unsafe=singleton.get(null);
         final Method allocate=unsafeType.getDeclaredMethod("allocateInstance",Class.class);allocate.setAccessible(true);
-        h.method("r6.W","B2");
-        h.field("r2.i","b");h.field("v2.k","W");
-        h.type("L4.a").getDeclaredConstructor(Object.class,int.class);
+        h.field("r2.i","b");h.field("v2.k",BuildInfo.AP_SUPPORTED);
+        h.type(BuildInfo.DIRECTOR_MASTER_RESOURCE_OWNER).getDeclaredConstructor(Object.class,int.class);
+        final Class<?> stateProvider=h.type("b5.i$c");
+        final Method unavailableReason=h.method("r2.i",legacy ? "n" : "l");
+        final Method stateMethod=Brightness273Hooks.stateCallback(stateProvider,h.type("b5.j"));
         final Set<Method> providers=new LinkedHashSet<>();
-        for(String owner:new String[]{"r4.b","com.android.camera.features.mode.video.a","com.android.camera.features.mode.video.b",
-            "com.android.camera.features.mode.pro.rec.a","f4.a",
-            "com.android.camera.features.mode.portrait.e","com.android.camera.features.mode.portrait.k",
-            "com.android.camera.features.mode.portrait.l"}){
+        for(String owner:BuildInfo.TOP_CONTROL_PROVIDERS.split(",")){
             // getMethod intentionally resolves the real inherited implementation.
             providers.add(h.type(owner).getMethod("e"));providers.add(h.type(owner).getMethod("l"));
+        }
+        if(!legacy){
+            // The 2230 Pro video UI overrides the base dropdown without calling super.
+            providers.add(h.type("com.android.camera.features.mode.pro.rec.a").getMethod("l"));
         }
         return new HookPlan(){
             public String id(){return "239.native-cclock-and-aperture-menu";}
@@ -50,32 +59,32 @@ public final class TopControls239Hooks {
             }
             int id(int mode)throws ClassNotFoundException{
                 if(mode==162||mode==180)return (Boolean)XposedHelpers.getObjectField(component("r2.i",false),"b")?CCLOCK:0;
-                if(mode==171||mode==175)return (Boolean)XposedHelpers.getObjectField(component("v2.k",true),"W")?APERTURE:0;
+                if(mode==171||mode==175)return (Boolean)XposedHelpers.getObjectField(component("v2.k",true),BuildInfo.AP_SUPPORTED)?APERTURE:0;
                 return 0;
             }
             Object cclock(boolean top)throws ReflectiveOperationException{
                 Object builder=XposedHelpers.newInstance(h.type("b5.i$a"));
                 XposedHelpers.setIntField(builder,"a",CCLOCK);XposedHelpers.setIntField(builder,"b",8388613);
                 Object cc=component("r2.i",false);
-                XposedHelpers.setObjectField(builder,"d",XposedHelpers.newInstance(h.type("L4.a"),cc,3));
-                XposedHelpers.setObjectField(builder,"c",Proxy.newProxyInstance(h.loader,new Class<?>[]{h.type("b5.i$c")},(proxy,m,args)->{
+                XposedHelpers.setObjectField(builder,"d",XposedHelpers.newInstance(h.type(BuildInfo.DIRECTOR_MASTER_RESOURCE_OWNER),cc,3));
+                XposedHelpers.setObjectField(builder,"c",Proxy.newProxyInstance(h.loader,new Class<?>[]{stateProvider},(proxy,m,args)->{
                     if(m.getDeclaringClass()==Object.class)return Options229.objectMethod(proxy,m.getName(),args);
-                    if(!m.getName().equals("c"))throw new IllegalStateException(m.toString());
+                    if(!m.equals(stateMethod))throw new IllegalStateException(m.toString());
                     int mode=(Integer)args[0];Object item=XposedHelpers.newInstance(h.type("b5.j$a"));
                     XposedHelpers.setIntField(item,"a",h.field("Rh.b","ic_video_cclock_menu").getInt(null));
-                    XposedHelpers.setIntField(item,"e",0x7f1403da);
+                    XposedHelpers.setIntField(item,"e",title);
                     XposedHelpers.setBooleanField(item,"g",(Boolean)XposedHelpers.callMethod(cc,"isSwitchOn",mode));
-                    XposedHelpers.setBooleanField(item,"i",!(Boolean)XposedHelpers.getObjectField(cc,"b")||(Integer)XposedHelpers.callMethod(cc,"n")!=0);
+                    XposedHelpers.setBooleanField(item,"i",!(Boolean)XposedHelpers.getObjectField(cc,"b")||(Integer)unavailableReason.invoke(cc)!=0);
                     return XposedHelpers.callMethod(item,"a");
                 }));
-                Object analytics=XposedHelpers.newInstance(h.type("O9.g"),cc,1);
+                Object analytics=XposedHelpers.newInstance(h.type(legacy ? "O9.g" : "Jj.d"),cc,legacy ? 1 : 2);
                 if(top){
                     // Top clicks invoke the native dispatcher themselves; the
                     // dropdown dispatcher does that after its separate listener.
                     XposedHelpers.setObjectField(builder,"e",(View.OnClickListener)view->{
                         @SuppressWarnings("unchecked") java.util.Optional<Object> config=(java.util.Optional<Object>)XposedHelpers.callStaticMethod(type("R6.D"),"a");
                         Log.i("AuroraTop240","top_click config=215 protocol="+config.isPresent());
-                        config.ifPresent(target->XposedHelpers.callMethod(target,"fk",CCLOCK));
+                        config.ifPresent(target->XposedHelpers.callMethod(target,dispatch,CCLOCK));
                     });
                     XposedHelpers.setObjectField(builder,"f",analytics);
                 }else XposedHelpers.setObjectField(builder,"e",analytics);
@@ -102,14 +111,14 @@ public final class TopControls239Hooks {
                 XposedHelpers.callMethod(parent,"g");XposedHelpers.callMethod(parent,"r",key,"done");XposedHelpers.callMethod(parent,"c");
             }
             public void install(){
+                if(physicalIcon!=null)physicalIcon.install();
                 HookDiagnostics.hookMethod(apertureRefresh,new StrictHook(){@Override protected void after(MethodHookParam p)throws Throwable{
                     if(p.hasThrowable())return;
                     Object global=XposedHelpers.callStaticMethod(type("g2.a"),"g");
                     int mode=(Integer)XposedHelpers.callMethod(global,"D",XposedHelpers.getObjectField(global,"u"));
                     if(mode==171||mode==175){
                         @SuppressWarnings("unchecked") java.util.Optional<Object> panel=(java.util.Optional<Object>)tray.invoke(null);
-                        @SuppressWarnings("unchecked") java.util.function.Consumer<Object> refresh=(java.util.function.Consumer<Object>)XposedHelpers.newInstance(type("M1.c"),1);
-                        panel.ifPresent(refresh);
+                        panel.ifPresent(owner->XposedHelpers.callMethod(owner,updateTray));
                     }
                 }});
                 HookDiagnostics.hookMethod(factory,new StrictHook(){@Override protected void before(MethodHookParam p)throws Throwable{
@@ -168,10 +177,10 @@ public final class TopControls239Hooks {
                     for(String name:new String[]{"c","d","e","f","g","i","k","l"})XposedHelpers.setIntField(row,name,-1);
                     XposedHelpers.setObjectField(row,"r","215");
                     XposedHelpers.setIntField(row,"c",h.field("Rh.b","ic_video_cclock_menu").getInt(null));
-                    XposedHelpers.setIntField(row,"l",0x7f1403da);
+                    XposedHelpers.setIntField(row,"l",title);
                     // j is a Lottie raw resource, not an activated-state icon.
                     XposedHelpers.setIntField(row,"j",0);
-                    @SuppressWarnings("unchecked") List<Integer> normalized=(List<Integer>)XposedHelpers.callStaticMethod(h.type("u2.y"),"c0",p.args[0]);
+                    @SuppressWarnings("unchecked") List<Integer> normalized=(List<Integer>)XposedHelpers.callStaticMethod(h.type(menu),"c0",p.args[0]);
                     items.add(Math.min(normalized.indexOf(CCLOCK),items.size()),row);
                     ArrayList<String> descriptions=new ArrayList<>();for(Object item:items)descriptions.add(XposedHelpers.getObjectField(item,"r")+":icon="+XposedHelpers.getObjectField(item,"c")+":anim="+XposedHelpers.getObjectField(item,"j"));
                     Log.i("AuroraTop240","editor_rows mode="+mode+" chosen="+chosen+" rows="+descriptions);

@@ -13,10 +13,10 @@ final class DirectorReferenceLines {
     static final int ITEM_ID = 185;
     private static final int DIRECTOR_MODE = 164;
     private static final int CARD_VIEW_TYPE = 2;
-    private static final int TITLE = 0x7f140f11;
-    private static final int OFF_ICON = 0x7f080932;
-    private static final int GOLDEN_SECTION_ICON = 0x7f08093a;
-    private static final int GRID_ICON = 0x7f08093b;
+    private final int title;
+    private final int offIcon;
+    private final int goldenSectionIcon;
+    private final int gridIcon;
 
     private final Class<?> modelType;
     private final Constructor<?> itemConstructor;
@@ -45,6 +45,10 @@ final class DirectorReferenceLines {
     private final Object provider;
 
     DirectorReferenceLines(Host host) throws ReflectiveOperationException {
+        title = host.field("Rh.e", "pref_camera_reference_capture_title").getInt(null);
+        offIcon = host.field("Rh.b", "ic_vector_reference_line_off").getInt(null);
+        goldenSectionIcon = host.field("Rh.b", "ic_vector_rl_golden_section").getInt(null);
+        gridIcon = host.field("Rh.b", "ic_vector_rl_jiugongge").getInt(null);
         Class<?> itemType = host.type("b5.i");
         Class<?> builderType = host.type("b5.i$a");
         Class<?> providerType = host.type("b5.i$b");
@@ -69,9 +73,9 @@ final class DirectorReferenceLines {
         component = host.method("Xh.b", "x", Class.class);
         componentValue = host.method(modelType, "getComponentValue", int.class);
         menuProtocol = host.method("R6.s1", "a");
-        expand = host.method("R6.s1", "H3", componentType, View.class, int.class);
+        expand = host.method(BuildInfo.DIRECTOR_EXPAND_MENU_LINE_OWNER, BuildInfo.DIRECTOR_EXPAND_MENU_LINE_METHOD, componentType, View.class, int.class);
         topProtocol = host.method("R6.o1", "a");
-        expandTop = host.method("R6.o1", "Lj", componentType, View.class, int.class);
+        expandTop = host.method(BuildInfo.DIRECTOR_EXPAND_TOP_LINE_OWNER, BuildInfo.DIRECTOR_EXPAND_TOP_LINE_METHOD, componentType, View.class, int.class);
         menuViewType = host.method("p5.c", "getItemViewType", int.class);
         menuItems = host.field("p5.c", "b");
         itemProvider = host.field(itemType, "h");
@@ -89,7 +93,7 @@ final class DirectorReferenceLines {
                     String value = (String) componentValue.invoke(model(), DIRECTOR_MODE);
                     Object result = topResource.newInstance();
                     topIcon.setInt(result, icon(value));
-                    topTitle.setInt(result, TITLE);
+                    topTitle.setInt(result, title);
                     topChecked.setBoolean(result, !"off".equals(value));
                     return buildTopResource.invoke(result);
                 });
@@ -129,20 +133,20 @@ final class DirectorReferenceLines {
     private Object resource() throws ReflectiveOperationException {
         String value = (String) componentValue.invoke(model(), DIRECTOR_MODE);
         Object builder = resourceBuilderConstructor.newInstance();
-        tileTitle.setInt(builder, TITLE);
+        tileTitle.setInt(builder, title);
         tileIcon.setInt(builder, icon(value));
         tileChecked.setBoolean(builder, !"off".equals(value));
         return buildResource.invoke(builder);
     }
 
-    private static int icon(String value) {
+    private int icon(String value) {
         switch (value) {
             case "golden_section":
-                return GOLDEN_SECTION_ICON;
+                return goldenSectionIcon;
             case "jiugongge":
-                return GRID_ICON;
+                return gridIcon;
             default:
-                return OFF_ICON;
+                return offIcon;
         }
     }
 

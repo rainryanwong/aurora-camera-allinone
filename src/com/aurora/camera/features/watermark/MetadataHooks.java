@@ -1,5 +1,7 @@
 package com.aurora.camera.features.watermark;
 
+import com.aurora.camera.compat.BuildInfo;
+
 import com.aurora.camera.diagnostics.ObservedHook;
 
 import com.aurora.camera.diagnostics.HookDiagnostics;
@@ -19,8 +21,8 @@ final class MetadataHooks {
             Class<?> exif=Class.forName("vf.b",false,loader);
             Method set=exif.getMethod("U",String.class,String.class);
             Method get=exif.getMethod("f",String.class);
-            Method image=Class.forName("l7.d",false,loader).getDeclaredMethod("d",exif);
-            Method water=Class.forName("l7.d$a",false,loader).getDeclaredMethod("d");
+            Method image=Class.forName(BuildInfo.WM_EXIF_OWNER,false,loader).getDeclaredMethod("d",exif);
+            Method water=Class.forName(BuildInfo.WM_EXIF_OWNER+"$a",false,loader).getDeclaredMethod("d");
             if(set.getReturnType()!=void.class || get.getReturnType()!=String.class || image.getReturnType()!=void.class || water.getReturnType()!=void.class)
                 throw new NoSuchMethodException("metadata signatures");
             HookDiagnostics.hookMethod(set,new com.aurora.camera.compat.StrictHook() {
@@ -63,7 +65,7 @@ final class MetadataHooks {
         } catch(Throwable e) { throw new IllegalStateException("Required MetadataHooks could not be installed",e); }
     }
     private static SharedPreferences prefs(ClassLoader loader) throws Exception {
-        Context c=(Context)Class.forName("ud.A",false,loader).getDeclaredField("b").get(null);
+        Context c=(Context)Class.forName("com.xiaomi.camera.basic.Global",false,loader).getDeclaredMethod("getContext").invoke(null);
         return c.getSharedPreferences("aurora_watermark_names",0);
     }
     private static String selected(SharedPreferences prefs) {

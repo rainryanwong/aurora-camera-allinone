@@ -12,10 +12,10 @@ public final class AiStyleLockHooks {
     private AiStyleLockHooks() {}
 
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
-        final Class<?> aiWorkspace = host.type("z3.c");
-        final Class<?> photographyStyle = host.type("r2.m");
-        final Method initParameters = host.method(aiWorkspace, "i", int.class);
-        final Field parameters = host.field("U9.S", "q");
+        final Class<?> aiWorkspace = host.type(BuildInfo.AI_PARAMS_OWNER);
+        final Class<?> photographyStyle = host.type(BuildInfo.STYLE_NEXT_OWNER);
+        final Method initParameters = host.method(aiWorkspace, BuildInfo.AI_PARAMS_METHOD, int.class);
+        final Field parameters = host.field(aiWorkspace.getSuperclass(), "q");
         if (initParameters.getReturnType() != void.class || parameters.getType() != ArrayList.class)
             throw new NoSuchMethodException("AI workspace parameter-list contract");
         return new HookPlan() {

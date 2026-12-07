@@ -1,13 +1,14 @@
 'use strict';
 
 const shellScript = '/data/adb/modules/camera68_aurora_allinone/webroot/diagnostics.sh';
-const operations = new Set(['status', 'save-camera', 'export-diagnostics', 'check-photo', 'verify-photo']);
+const operations = new Set(['status', 'save-camera', 'export-diagnostics', 'check-photo', 'verify-photo', 'test-notification']);
 const previewOperations = new Set(['status', 'start', 'stop', 'export', 'notification-settings']);
 const scopeNames = {
   compat: '相机',
+  'm3-save': 'M3 原片保存',
   'live-motion': '实况运镜',
-  editor: '相册编辑',
-  'photo-editor': '相册图片编辑进程',
+  editor: '相册编辑主进程',
+  'photo-editor': '相册编辑辅助进程',
 };
 const mountNames = {
   'fixed-hdr': '固定 HDR 底层库',
@@ -36,7 +37,12 @@ const labels = {
   skipped: ['不适用', 'muted'],
   pending: ['待触发', 'pending'],
   waiting: ['待启动', 'pending'],
+  'no-record': ['暂无记录', 'muted'],
+  'waiting-record': ['进程已启动 · 待记录', 'pending'],
+  'package-error': ['组件未安装', 'error'],
+  'version-error': ['进程版本不符', 'error'],
   off: ['已关闭', 'muted'],
+  'manual-off': ['已手动停用', 'muted'],
   resolving: ['解析中', 'pending'],
   resolved: ['待注册', 'pending'],
   installing: ['注册中', 'pending'],
@@ -64,8 +70,30 @@ let snapshot;
 let exporting = false;
 let requestId = 0;
 
-function exec(operation, preview = false) {
-  if (!(preview ? previewOperations : operations).has(operation)) throw new Error('未知操作');
+const mountSections = [
+  ['基础成像', [
+    ['hdr', '固定 HDR 底层库', '控制 HDR 兼容库。此项与拍照界面的 HDR 档位分别设置。'],
+    ['natural', '原色', '控制原色预览、镜头调校及拍照处理。'],
+    ['night', '夜景检测兼容', '允许时仍遵循原有的可选夜景适配设置。'],
+  ]],
+  ['传感器读出', [
+    ['opengate', 'Open Gate', '控制四颗后摄的传感器读出配置；原色启动成功后才能挂载。'],
+    ['dcg16', '主摄DCG16（实验性）', '允许时跟随实验室开关，首次默认关闭。'],
+  ]],
+  ['风格与滤镜', [
+    ['classic', '新徕卡经典', '允许时跟随相机开关；停用 M3 后也会跳过新经典。'],
+    ['palette', '调色盘预览', '控制预览插件和备用挂载。Root 管理器提供的库可能仍可见。'],
+    ['auth', 'AUTH 拍照滤镜', '控制经典风格滤镜库的替换。停用调色盘预览时也会跳过此项。'],
+    ['m3', 'M3 滤镜与配置', '控制 M3 底层滤镜和配套配置。'],
+  ]],
+];
+const mountKeys = new Set(mountSections.flatMap(([, entries]) => entries.map(([key]) => key)));
+
+function exec(operation, preview = false, mountKey) {
+  const mount = mountKey !== undefined;
+  if (mount ? !(operation === 'list' && mountKey === '' ||
+      ['enable', 'disable'].includes(operation) && mountKeys.has(mountKey))
+    : !(preview ? previewOperations : operations).has(operation)) throw new Error('未知操作');
   if (!window.ksu || typeof window.ksu.exec !== 'function') {
     throw new Error('请从 KernelSU 或兼容的模块 WebUI 查看器打开。');
   }
@@ -82,8 +110,9 @@ function exec(operation, preview = false) {
       else reject(new Error(stderr.trim() || '操作失败（' + code + '）'));
     };
     try {
-      const script = preview ? shellScript.replace('diagnostics.sh', 'preview-diagnostics.sh') : shellScript;
-      window.ksu.exec('/system/bin/sh ' + script + ' ' + operation, '{}', callback);
+      const script = mount ? shellScript.replace('diagnostics.sh', 'mount-controls.sh') :
+        preview ? shellScript.replace('diagnostics.sh', 'preview-diagnostics.sh') : shellScript;
+      window.ksu.exec('/system/bin/sh ' + script + ' ' + operation + (mountKey ? ' ' + mountKey : ''), '{}', callback);
     } catch (error) {
       clearTimeout(timer);
       delete window[callback];
@@ -100,6 +129,9 @@ function parse(text) {
     switch (type) {
       case 'module':
         [result.version, result.time] = [a, b];
+        break;
+      case 'softlight':
+        result.softlight = a === '1';
         break;
       case 'scope':
         current = {id: a, state: b, process: c, pid: d, version: e, groups: new Map(), points: new Map()};
@@ -130,8 +162,8 @@ function parse(text) {
         break;
       case 'preview': {
         result.preview = line.slice('preview\t'.length);
-        const failed = a === 'native-error' || (['saved', 'stopped', 'incomplete', 'interrupted'].includes(a) && c !== 'ran');
-        result.mounts.push({id: 'preview-native', state: failed ? 'mount-error' : a === 'off' ? 'off' : c,
+        result.mounts.push({id: 'preview-native', state: a === 'native-error' ? 'start-error'
+          : a === 'off' ? 'off' : c === 'waiting' ? 'no-record' : c,
           target: a === 'off' ? '从 WebUI 开始采集后触发' : previewStates[a]?.[0]});
         break;
       }
@@ -149,7 +181,7 @@ function element(tag, text, className) {
 }
 
 function badge(state) {
-  const [label, color] = labels[state] || labels.waiting;
+  const [label, color] = labels[state] || ['未知状态', 'muted'];
   return element('span', label, 'badge ' + color);
 }
 
@@ -162,7 +194,7 @@ function notice(id, message, kind) {
 
 function visible(state, points = []) {
   if (filter === 'error') return errorState(state) || points.some(point => errorState(point.state));
-  if (filter === 'pending') return ['registered', 'pending', 'waiting', 'resolved'].includes(state)
+  if (filter === 'pending') return ['registered', 'pending', 'resolved', 'resolving', 'installing'].includes(state)
     || points.some(point => point.state === 'registered');
   return true;
 }
@@ -247,14 +279,37 @@ function render() {
   let ran = 0;
   let errors = 0;
   for (const scope of snapshot.scopes) {
-    const section = element('section', '', 'scope');
-    const heading = element('header', '', 'scope-heading');
-    const info = [scope.version && 'v' + scope.version, scopeHints[scope.state], scope.pid && 'PID ' + scope.pid];
+    const idle = ['stopped', 'waiting'].includes(scope.state) && !scope.groups.size && !scope.points.size;
+    const section = element(idle ? 'details' : 'section', '', idle ? 'scope idle-scope' : 'scope');
+    const heading = element(idle ? 'summary' : 'header', '', 'scope-heading');
+    if (idle) {
+      section.dataset.key = 'scope/' + scope.id;
+      section.open = open.has(section.dataset.key);
+    }
+    const info = [scope.version && '组件 ' + scope.version, scopeHints[scope.state], scope.pid && 'PID ' + scope.pid];
     heading.append(element('h3', scopeNames[scope.id]), element('span', info.filter(Boolean).join(' · ')));
     section.append(heading);
     const panel = element('div', '', 'panel');
     section.append(panel);
+    if (scope.state === 'missing' || scope.state === 'old') {
+      errors++;
+      const state = scope.state === 'missing' ? 'package-error' : 'version-error';
+      const detail = scope.state === 'missing' ? '请核对整合包中的组件和相应应用是否已安装。'
+        : '组件已更新。重新打开对应应用后再刷新，核对本次进程使用的版本。';
+      if (visible(state)) panel.append(row('运行组件', state, detail, [], scope.id + '/identity', open.has(scope.id + '/identity')));
+    }
+    if (scope.id === 'photo-editor' && idle) {
+      if (filter === 'all') {
+        panel.append(element('p', '普通相册编辑使用主进程。外部图片编辑入口或原片处理服务需要时，才会启动此辅助进程。', 'empty'));
+        output.append(section);
+      }
+      continue;
+    }
     const names = {...(window.auroraGroups?.[scope.id === 'photo-editor' ? 'editor' : scope.id] || {})};
+    if (scope.id === 'photo-editor') {
+      delete names.EditorMpfSave;
+      delete names.EditorLegendaryGallery;
+    }
     for (const name of scope.groups.keys()) if (!(name in names)) names[name] = name || '模块加载';
     const groupPoints = new Map();
     for (const point of scope.points.values()) {
@@ -267,6 +322,7 @@ function render() {
       }
     }
     for (const [id, title] of Object.entries(names)) {
+      if (id === 'SoftLight245Hooks' && !snapshot.softlight) continue;
       const info = scope.groups.get(id);
       const points = groupPoints.get(id) || [];
       const failed = points.find(point => point.error);
@@ -276,7 +332,7 @@ function render() {
         : points.some(point => point.state === 'registered') ? 'registered'
         : points.length ? 'removed'
         : info?.state === 'registered' ? 'ready'
-        : info?.state || (scope.state === 'current' ? 'pending' : 'waiting');
+        : info?.state || (scope.state === 'stopped' ? 'waiting' : scope.state === 'waiting' ? 'waiting-record' : 'no-record');
       if (scope.state === 'current') {
         errors += points.filter(point => point.error).length;
         if (errorState(state) && !failed) errors++;
@@ -320,7 +376,7 @@ async function refresh() {
     byId('module-version').textContent = 'Xiaomi 14 Ultra · ' + snapshot.version;
     byId('last-refresh').textContent = '刷新于 ' + snapshot.time;
     render();
-    if (snapshot.preview) renderPreview(snapshot.preview);
+    if (snapshot.preview && !onPreviewPage()) summarizePreview(snapshot.preview);
   } catch (error) {
     notice('status-message', error.message, 'error');
   } finally {
@@ -366,9 +422,14 @@ const previewStates = {
 mountNames['preview-native'] = '预览逐帧底层调校采集';
 let previewPhase = 'off';
 let previewTimer;
+const onPreviewPage = () => location.hash === '#preview';
+function summarizePreview(text) {
+  const phase = text.split('\t', 1)[0];
+  byId('preview-summary').textContent = phase === 'off' ? '' : (previewStates[phase]?.[0] || '状态未知');
+}
 function renderPreview(text) {
   const [phase, app, native, finish, appCount, nativeCount] = text.split('\t');
-  let [label, color] = previewStates[phase];
+  let [label, color] = previewStates[phase] || ['采集状态未知', 'error'];
   previewPhase = phase;
   const collecting = ['starting', 'recording', 'marked'].includes(phase);
   const hasData = Number(appCount) > 0 || Number(nativeCount) > 0;
@@ -381,23 +442,38 @@ function renderPreview(text) {
     : appCount === undefined ? '' : ' · 相机 ' + appCount + ' 帧 · 底层 ' + nativeCount + ' 条';
   notice('preview-state', label + detail, color);
   byId('preview-toggle').textContent = collecting ? '停止采集' : '开始采集';
-  byId('preview-toggle').disabled = phase === 'starting' || phase === 'marked';
-  byId('preview-export').disabled = !hasData;
+  byId('preview-toggle').disabled = phase === 'starting' || phase === 'marked' || !previewStates[phase];
+  byId('preview-export').disabled = !hasData || !['saved', 'stopped', 'incomplete', 'interrupted'].includes(phase);
   byId('preview-permission').hidden = phase !== 'notification-error';
   clearTimeout(previewTimer);
-  if (collecting && !document.hidden) previewTimer = setTimeout(() => updatePreview('status'), 2000);
+  summarizePreview(text);
+  if (collecting && onPreviewPage() && !document.hidden) previewTimer = setTimeout(() => updatePreview('status'), 2000);
 }
 
+let previewRequest = 0;
 async function updatePreview(operation) {
   clearTimeout(previewTimer);
+  const request = ++previewRequest;
   try {
-    renderPreview(await exec(operation, true));
+    const state = await exec(operation, true);
+    if (request === previewRequest) {
+      byId('preview-retry').hidden = true;
+      notice('preview-message', '');
+      renderPreview(state);
+    }
   } catch (error) {
+    if (request !== previewRequest) return;
     notice('preview-message', error.message, 'error');
-    byId('preview-toggle').disabled = false;
+    byId('preview-toggle').disabled = true;
+    byId('preview-retry').hidden = false;
   }
 }
 
+byId('preview-retry').addEventListener('click', () => {
+  byId('preview-retry').hidden = true;
+  notice('preview-message', '');
+  updatePreview('status');
+});
 byId('preview-toggle').addEventListener('click', event => {
   notice('preview-message', '');
   event.currentTarget.disabled = true;
@@ -410,9 +486,171 @@ byId('preview-permission').addEventListener('click', async () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearTimeout(previewTimer);
-  else updatePreview('status');
+  else if (onPreviewPage()) updatePreview('status');
+});
+let enteredFromHome = false;
+byId('open-preview').addEventListener('click', () => { enteredFromHome = true; });
+byId('preview-back').addEventListener('click', event => {
+  event.preventDefault();
+  if (enteredFromHome) history.back();
+  else {
+    history.replaceState(null, '', location.pathname + location.search);
+    route();
+  }
+});
+let mountBusy = false;
+async function updateMounts(operation = 'list', key = '') {
+  if (mountBusy) return;
+  mountBusy = true;
+  const output = byId('mount-list');
+  const reload = byId('mount-refresh');
+  reload.disabled = true;
+  for (const button of output.querySelectorAll('button')) button.disabled = true;
+  notice('mount-message', '');
+  try {
+    if (operation !== 'list') await exec(operation, false, key);
+    const rows = new Map((await exec('list', false, '')).split('\n').map(line => {
+      const [name, next, current] = line.trimEnd().split('\t');
+      if (!mountKeys.has(name) || !['allow','block'].includes(next) || !['allow','block','unknown'].includes(current))
+        throw new Error('挂载设置返回了无法识别的状态，请重新读取。');
+      return [name, {next, current}];
+    }));
+    for (const key of mountKeys) {
+      if (key !== 'dcg16' && !rows.has(key)) throw new Error('挂载设置不完整，请重新读取。');
+    }
+    const view = document.createDocumentFragment();
+    const dependencies = {opengate: ['natural', '原色'], classic: ['m3', 'M3'], auth: ['palette', '调色盘预览']};
+    for (const [title, entries] of mountSections) {
+      const section = element('section', '', 'mount-section');
+      section.append(element('h2', title));
+      const panel = element('div', '', 'panel');
+      for (const [name, label, description] of entries) {
+        if (!rows.has(name)) continue;
+        const {next, current} = rows.get(name);
+        const allow = next === 'allow';
+        const row = element('div', '', 'mount-row');
+        const policy = allow ? '允许' : '停用';
+        let status = current === 'unknown' ? '本次启动策略未知 · 下次启动' + policy :
+          current === next ? '本次启动策略：' + policy : '重启后' + policy + ' · 本次仍' + (current === 'allow' ? '允许' : '停用');
+        const dependency = dependencies[name];
+        const titleNode = element('h3', label);
+        if (dependency) {
+          const [parentKey, parentName] = dependency;
+          const parent = rows.get(parentKey);
+          const nowBlocked = current === 'allow' && parent.current === 'block';
+          const nextBlocked = allow && parent.next === 'block';
+          if (nowBlocked || nextBlocked) {
+            titleNode.append(element('span', nowBlocked ? '已联动停用' : '重启后联动停用', 'mount-linked'));
+            const now = current === 'unknown' || parent.current === 'unknown' ? '本次启动策略未知' :
+              nowBlocked ? '本次随' + parentName + '跳过' : current === 'block' ? '本次已手动停用' : '本次策略仍允许';
+            const later = nextBlocked ? '重启后随' + parentName + '跳过' : allow ? '重启后恢复允许' : '重启后按手动设置停用';
+            status = now + ' · ' + later;
+          }
+        }
+        const button = element('button', policy, 'mount-switch');
+        button.id = 'mount-switch-' + name;
+        button.type = 'button';
+        button.setAttribute('role', 'switch');
+        button.setAttribute('aria-label', '允许' + label);
+        button.setAttribute('aria-checked', String(allow));
+        button.addEventListener('click', () => updateMounts(allow ? 'disable' : 'enable', name));
+        row.append(titleNode, element('p', description, 'mount-detail'), element('p', status, 'mount-status'), button);
+        panel.append(row);
+      }
+      section.append(panel);
+      view.append(section);
+    }
+    output.replaceChildren(view);
+    if (operation !== 'list') {
+      notice('mount-message', '已保存。下次重启手机时采用新设置。', 'success');
+      if (location.hash === '#mounts') byId('mount-switch-' + key).focus({preventScroll:true});
+    }
+  } catch (error) {
+    output.replaceChildren();
+    notice('mount-message', error.message, 'error');
+  } finally {
+    mountBusy = false;
+    reload.disabled = false;
+  }
+}
+byId('mount-refresh').addEventListener('click', () => updateMounts());
+let returningHome = false;
+function route() {
+  returningHome = false;
+  const preview = onPreviewPage();
+  const mounts = location.hash === '#mounts';
+  byId('home-page').hidden = preview || mounts;
+  byId('mount-page').hidden = !mounts;
+  byId('preview-page').hidden = !preview;
+  byId('page-nav').hidden = preview;
+  byId('nav-home').setAttribute('aria-current', mounts ? 'false' : 'page');
+  byId('nav-mount').setAttribute('aria-current', mounts ? 'page' : 'false');
+  document.title = mounts ? '挂载管理 · 相机模块' : preview ? '预览逐帧诊断 · 相机模块' : '相机模块';
+  clearTimeout(previewTimer);
+  if (preview) {
+    byId('preview-title').focus();
+    updatePreview('status');
+  } else if (mounts) {
+    byId('mount-title').focus();
+    updateMounts();
+  } else {
+    if (enteredFromHome) byId('open-preview').focus({preventScroll:true});
+    enteredFromHome = false;
+    if (!snapshot && !byId('refresh').disabled) refresh();
+  }
+}
+// Keep one diagnostic entry beneath the mount page, including a direct mount link.
+const homeUrl = location.pathname + location.search;
+function enterMounts() {
+  history.pushState({mountPage: true}, '', '#mounts');
+  route();
+}
+if (location.hash === '#mounts' && !history.state?.mountPage) {
+  history.replaceState(null, '', homeUrl);
+  history.pushState({mountPage: true}, '', '#mounts');
+}
+byId('nav-mount').addEventListener('click', event => {
+  event.preventDefault();
+  if (location.hash !== '#mounts') enterMounts();
+});
+byId('nav-home').addEventListener('click', event => {
+  event.preventDefault();
+  if (location.hash === '#mounts' && !returningHome) {
+    returningHome = true;
+    history.back();
+  }
+});
+
+const faqLink = byId('open-faq');
+const faqVisibility = new IntersectionObserver(([entry]) => {
+  faqLink.classList.toggle('is-visible', entry.isIntersecting && !document.hidden);
+});
+function observeFaq() {
+  faqVisibility.disconnect();
+  faqLink.classList.remove('is-visible');
+  if (!document.hidden) faqVisibility.observe(faqLink);
+}
+window.addEventListener('pageshow', observeFaq);
+document.addEventListener('visibilitychange', observeFaq);
+window.addEventListener('hashchange', route);
+byId('test-notification').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  byId('fault-permission').hidden = true;
+  try {
+    const result = await exec('test-notification');
+    const [state, message] = result.split('\t');
+    notice('fault-message', message || '通知组件返回了未知结果', state === 'posted' ? 'success' : 'error');
+    byId('fault-permission').hidden = state !== 'permission';
+  } catch (error) { notice('fault-message', error.message, 'error'); }
+  finally { button.disabled = false; }
+});
+byId('fault-permission').addEventListener('click', async () => {
+  try { await exec('notification-settings', true); }
+  catch (error) { notice('fault-message', error.message, 'error'); }
 });
 byId('refresh').addEventListener('click', refresh);
+byId('open-faq').addEventListener('click', () => byId('faq-dialog').showModal());
 byId('close-feature').addEventListener('click', () => byId('feature-dialog').close());
 byId('save-camera').addEventListener('click', event => save(event.currentTarget, 'save-camera', 'camera-message'));
 byId('export').addEventListener('click', event => save(event.currentTarget, 'export-diagnostics', 'export-message'));
@@ -425,4 +663,4 @@ for (const button of document.querySelectorAll('[data-filter]')) {
     render();
   });
 }
-refresh();
+route();

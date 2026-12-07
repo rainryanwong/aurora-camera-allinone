@@ -13,6 +13,8 @@ import java.lang.reflect.Method;
 
 /** F17/F23: exact original setting factories at their existing insertion points. */
 public final class VideoSettingsHooks {
+    private static final int TAG_CONTAINER=Integer.parseInt(BuildInfo.VIDEO_SETTING_TAG_CONTAINER_ID);
+    private static final int TAG_INNER=Integer.parseInt(BuildInfo.VIDEO_SETTING_TAG_INNER_ID);
     private static final String PREVIOUS="aurora.video.settingsPrevious";
     private VideoSettingsHooks(){}
     private static final class Scope {
@@ -78,7 +80,7 @@ public final class VideoSettingsHooks {
                 });
                 HookDiagnostics.hookMethod(find,new Hook(){@Override void before(MethodHookParam p){
                     TagScope current=tagScope.get();
-                    if(current==null||current.repairing||current.root!=p.thisObject||(Integer)p.args[0]!=0x7f0b0c45)return;
+                    if(current==null||current.repairing||current.root!=p.thisObject||(Integer)p.args[0]!=TAG_CONTAINER)return;
                     current.repairing=true;try{repairVideoTag(current.root);}finally{current.repairing=false;}
                 }});
             }
@@ -86,11 +88,11 @@ public final class VideoSettingsHooks {
     }
 
     private static void repairVideoTag(View root){
-        if(root==null||root.findViewById(0x7f0b0c45)!=null)return;
-        View inner=root.findViewById(0x7f0b0c44);if(inner==null)return;
+        if(root==null||root.findViewById(TAG_CONTAINER)!=null)return;
+        View inner=root.findViewById(TAG_INNER);if(inner==null)return;
         ViewParent parent=inner.getParent();
         if(parent instanceof FrameLayout&&((FrameLayout)parent).getId()==View.NO_ID){
-            ((FrameLayout)parent).setId(0x7f0b0c45);
+            ((FrameLayout)parent).setId(TAG_CONTAINER);
             Log.i("AuroraCompat","video tag: restored missing outer FrameLayout id");
         }
     }

@@ -9,6 +9,8 @@ import android.widget.LinearLayout;
 import android.widget.FrameLayout;
 import android.view.ViewTreeObserver;
 import android.app.Activity;
+import com.aurora.camera.compat.BuildInfo;
+import com.aurora.camera.compat.HookPlan;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.Options229;
 import com.aurora.camera.compat.StrictHook;
@@ -22,22 +24,25 @@ import java.util.Comparator;
 import static de.robv.android.xposed.XposedHelpers.*;
 
 /** Use the host's filter scale, tick adapter and intensity consumer in both Photo panel families. */
-public final class FilterStrength270 {
+public final class FilterStrength270 implements HookPlan {
+    public String id(){return "PhotoFilterStrength";}
+    private final int slideHeight;
     public static final String KEY="aurora_photo_filter_strength";
     private final Options229 options;
     private final Class<?> photo,bottom,repository,running,config,effects,listener,theme;
     private final Constructor<?> createSlide,createAdapter,createReceiver;
     private final Method supported,init,select,destroy,degreeChanged;
     public FilterStrength270(Host h)throws ReflectiveOperationException{
-        options=new Options229(h);photo=h.type("com.android.camera.fragment.j0");supported=h.method("P9.i","Vs");
-        bottom=h.type("com.android.camera.features.mode.capture.T");init=h.method(bottom,"initView",View.class);
-        select=h.method("U9.M","Yt",h.type("U9.S"),boolean.class,int.class);destroy=h.method(bottom,"onDestroyView");
-        repository=h.type("g2.a");running=h.type("v2.W");config=h.type("r2.u");effects=h.type("com.xiaomi.camera.effect.EffectController");
+        options=new Options229(h);photo=h.type("com.android.camera.fragment.j0");supported=h.method(BuildInfo.FS_SUPPORTED_OWNER,BuildInfo.FS_SUPPORTED_METHOD);
+        bottom=h.type(BuildInfo.FS_SAVE_OWNER);init=h.method(bottom,"initView",View.class);
+        select=h.method(BuildInfo.FS_SELECT_OWNER,BuildInfo.FS_SELECT_METHOD,h.type(BuildInfo.FILTER_ROW),boolean.class,int.class);destroy=h.method(bottom,"onDestroyView");
+        repository=h.type("g2.a");config=h.type("r2.u");running=config.getSuperclass();effects=h.type("com.xiaomi.camera.effect.EffectController");
         listener=h.type("com.android.camera.ui.a$e");theme=h.type("f2.b");
         createSlide=h.type("com.android.camera.ui.CombineSlideView").getConstructor(Context.class,AttributeSet.class,int.class);
-        createAdapter=h.type("L9.d").getConstructor(Context.class,String.class,h.type("Q4.C0"));
+        createAdapter=h.type(BuildInfo.FS_ADAPTER).getConstructor(Context.class,String.class,h.type(BuildInfo.FS_LISTENER));
         createReceiver=photo.getConstructor();
-        degreeChanged=h.method("P9.i","S8",int.class,String.class);
+        slideHeight=h.field("Xi.b","slide_height_mm").getInt(null);
+        degreeChanged=h.method(BuildInfo.FS_CHANGED_OWNER,BuildInfo.FS_CHANGED_METHOD,int.class,String.class);
     }
     private final class Scale implements ViewTreeObserver.OnGlobalLayoutListener {
         final View view,cards;
@@ -48,7 +53,7 @@ public final class FilterStrength270 {
         Scale(Object panel,LinearLayout root)throws ReflectiveOperationException{
             this.panel=panel;
             Context context=root.getContext();
-            cards=(View)getObjectField(panel,"O");
+            cards=(View)getObjectField(panel,BuildInfo.FS_CARDS);
             Activity camera=(Activity)callMethod(panel,"requireActivity");
             content=camera.findViewById(android.R.id.content);
             receiver=createReceiver.newInstance();
@@ -56,13 +61,17 @@ public final class FilterStrength270 {
             view=(View)createSlide.newInstance(context,null,0);
             adapter=createAdapter.newInstance(context,"",receiver);
             setObjectField(receiver,"r",view);
-            setObjectField(receiver,"s",adapter);
-            setObjectField(receiver,"R",new java.util.ArrayList<>());
+            setObjectField(receiver,BuildInfo.FS_ADAPTER_FIELD,adapter);
+            setObjectField(receiver,BuildInfo.FP_ROWS,new java.util.ArrayList<>());
             Object callbacks=Proxy.newProxyInstance(listener.getClassLoader(),new Class[]{listener},(proxy,method,args)->{
+                Class<?>[] signature=method.getParameterTypes();
+                if(signature.length==1 && signature[0]==int.class && method.getReturnType()==void.class){
+                    if(component!=null)callMethod(panel,BuildInfo.FS_SAVE_METHOD,component,mode);
+                    return null;
+                }
+                if(signature.length==0 && method.getReturnType()==boolean.class)return false;
+                if(signature.length==1 && (signature[0]==String.class || signature[0]==float.class) && method.getReturnType()==void.class)return null;
                 switch(method.getName()){
-                    case "Ab": if(component!=null)callMethod(panel,"ue",component,mode);return null;
-                    case "s5":return false;
-                    case "H8":case "sl":return null;
                     case "toString":return "CamStyle filter strength";
                     case "hashCode":return System.identityHashCode(proxy);
                     case "equals":return proxy==args[0];
@@ -70,11 +79,10 @@ public final class FilterStrength270 {
                 }
             });
             callMethod(view,"setListener",callbacks);callMethod(view,"b",adapter,-2f,null);
-            callMethod(view,"m",callStaticMethod(theme,"e"));
+            callMethod(view,BuildInfo.FS_THEME_METHOD,callStaticMethod(theme,"e"));
             view.setContentDescription("滤镜强度");
-            int size=context.getResources().getIdentifier("e2i","dimen",context.getPackageName());
             view.setVisibility(View.GONE);
-            content.addView(view,new FrameLayout.LayoutParams(-1,context.getResources().getDimensionPixelSize(size)));
+            content.addView(view,new FrameLayout.LayoutParams(-1,context.getResources().getDimensionPixelSize(slideHeight)));
             content.getViewTreeObserver().addOnGlobalLayoutListener(this);
         }
         public void onGlobalLayout(){
@@ -101,14 +109,14 @@ public final class FilterStrength270 {
             component=callMethod(provider,"x",perCamera?config:running);
             // Camera clears its live slide keys on startup. CamStyle retains the
             // edited value in the selected row, under the component's native key.
-            String live=(String)callMethod(component,"m",mode,filter);
+            String live=(String)callMethod(component,BuildInfo.FV_STRENGTH_METHOD,mode,filter);
             String key=(String)callMethod(component,"getGeneralKey",mode);
             String stored=restoreDegree(row,key);
             if(stored!=null&&!stored.equals(live))update(stored);
             setIntField(receiver,"mCurrentMode",mode);
-            setObjectField(receiver,"T",component);
+            setObjectField(receiver,BuildInfo.FS_COMPONENT,component);
             // mt builds the stock scale specification and restores this filter's value.
-            callMethod(receiver,"mt",1,String.valueOf(filter));
+            callMethod(receiver,BuildInfo.FP_SHOW_METHOD,1,String.valueOf(filter));
             onGlobalLayout();
         }
         @SuppressWarnings("unchecked")
@@ -155,7 +163,7 @@ public final class FilterStrength270 {
             if(p.hasThrowable()||!options.enabled(KEY))return;
             Scale scale=new Scale(p.thisObject,(LinearLayout)p.args[0]);
             setAdditionalInstanceField(p.thisObject,KEY,scale);
-            Object ws=getObjectField(p.thisObject,"V");scale.bind(ws==null?null:callMethod(ws,"g"));
+            Object ws=getObjectField(p.thisObject,BuildInfo.FS_WORKSPACE);scale.bind(ws==null?null:callMethod(ws,"g"));
         }});
         HookDiagnostics.hookMethod(select,new StrictHook(){@Override protected void after(MethodHookParam p){
             if(!p.hasThrowable()&&bottom.isInstance(p.thisObject)){

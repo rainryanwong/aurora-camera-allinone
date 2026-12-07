@@ -13,11 +13,11 @@ final class MotionCaptureRetainHooks {
     private MotionCaptureRetainHooks() {}
 
     static HookPlan resolve(Host host) throws ReflectiveOperationException {
-        Class<?> configuration = host.type("r2.n1");
-        Class<?> preferences = host.type("Xh.a");
-        Method reset = host.method("u6.a", "c", configuration, preferences, configuration,
-                configuration, host.type("u2.Y"), preferences);
-        Method remove = host.method(preferences, "s", String.class);
+        Class<?> configuration = host.type(BuildInfo.MOTION_CONFIG);
+        Class<?> preferences = host.type(BuildInfo.MOTION_REMOVE_OWNER);
+        Method reset = host.method(BuildInfo.MOTION_RESET_OWNER, BuildInfo.MOTION_RESET_METHOD, configuration, preferences, configuration,
+                configuration, host.type(BuildInfo.MOTION_GLOBAL), preferences);
+        Method remove = host.method(preferences, BuildInfo.MOTION_REMOVE_METHOD, String.class);
         ThreadLocal<Object> resetStore = new ThreadLocal<>();
 
         return new HookPlan() {

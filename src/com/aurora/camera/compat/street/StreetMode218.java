@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.util.SparseArray;
+import com.aurora.camera.compat.BuildInfo;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.StrictHook;
 import java.lang.ref.WeakReference;
@@ -40,12 +41,12 @@ public final class StreetMode218 {
         start=h.method("com.android.camera.module.loader.base.StartControl","create",int.class);
         lookup=h.method("t3.a","c",int.class);registry=h.method("t3.a","b");
         equipment=h.type("com.android.camera.features.mode.equipstreet.EquipStreetModuleEntry").getDeclaredConstructor(Context.class);equipment.setAccessible(true);
-        alphaEnd=h.method("q4.h","As",h.type("q4.h"),boolean.class,int.class);
-        onMode=h.method("com.android.camera.Camera","i8",start.getReturnType());
+        alphaEnd=h.method(BuildInfo.ST_SUSPEND_OWNER,BuildInfo.ST_SUSPEND_METHOD,h.type(BuildInfo.ST_BASE),boolean.class,int.class);
+        onMode=h.method(BuildInfo.CS_ON_MODE_OWNER,BuildInfo.CS_ON_MODE_METHOD,start.getReturnType());
         onNewIntent=h.method("com.android.camera.Camera","onNewIntent",Intent.class);
         target=h.method(start.getReturnType(),"getTargetMode");data=h.method("g2.a","g");
-        getMode=h.method("u2.Y","D",int.class);setMode=h.method("u2.Y","b0",int.class);intentType=h.field("u2.Y","u");
-        activeConfig=h.method("R6.D","a");activeModule=h.method("r6.W","ja");moduleIndex=h.method("com.android.camera.module.a0","getModuleIndex");
+        getMode=h.method(BuildInfo.AM_PREFS,"D",int.class);setMode=h.method(BuildInfo.AM_PREFS,"b0",int.class);intentType=h.field(BuildInfo.AM_PREFS,"u");
+        activeConfig=h.method("R6.D","a");activeModule=h.method(BuildInfo.FR_ACTIVE_OWNER,BuildInfo.FR_ACTIVE_METHOD);moduleIndex=h.method(BuildInfo.AC_MODULE_ID_OWNER,BuildInfo.AC_MODULE_ID_METHOD);
     }
     private SharedPreferences prefs()throws ReflectiveOperationException {
         Context c=(Context)global.invoke(null);return c==null?null:c.getSharedPreferences("aurora_street_ui217",0);

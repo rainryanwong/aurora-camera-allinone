@@ -19,32 +19,40 @@ final class CaptureCompletion {
     private final Constructor<?> nativeCompletion;
     private volatile Object active;
     private volatile Shot current;
+    private volatile long directionUs;
 
     CaptureCompletion(ClassLoader cl, Class<?> master, Method type)
             throws ReflectiveOperationException {
         this.type = type;
-        Class<?> task = Class.forName("Sh.s", false, cl);
-        Class<?> manager = Class.forName("Gm.s", false, cl);
+        Class<?> task = Class.forName(BuildInfo.TASK, false, cl);
+        Class<?> manager = Class.forName(BuildInfo.SNAP_OWNER, false, cl);
         Class<?> callback = Class.forName(master.getName() + "$b", false, cl);
-        Class<?> saver = Class.forName("l7.j", false, cl);
-        snapshot = manager.getDeclaredMethod("O4", task, Class.forName("l7.Q", false, cl),
+        Class<?> saver = Class.forName(BuildInfo.DELIVER_OWNER, false, cl);
+        snapshot = manager.getDeclaredMethod(BuildInfo.SNAP_METHOD, task, Class.forName(BuildInfo.CALLBACK, false, cl),
                 boolean.class, int.class);
-        deliverJpeg = saver.getDeclaredMethod("D", task, CaptureResult.class,
+        deliverJpeg = saver.getDeclaredMethod(BuildInfo.DELIVER_METHOD, task, CaptureResult.class,
                 CameraCharacteristics.class, String.class, IntFunction.class);
         videoSaved = saver.getDeclaredMethod("i", Object.class, String.class, long.class, int.class);
         cancelled = callback.getDeclaredMethod("j", Object.class);
         failed = callback.getDeclaredMethod("l", Object.class, Exception.class);
         jpegReady = task.getDeclaredMethod("o");
         callbackOwner = LiveMotionModule.field(callback, "a");
-        imageCallback = LiveMotionModule.field(manager, "h0");
+        imageCallback = LiveMotionModule.field(manager, BuildInfo.IMAGE_CALLBACK);
         currentTask = LiveMotionModule.field(master, "mParallelTaskData");
         allImages = LiveMotionModule.field(master, "mIsAllImageReceived");
         handler = LiveMotionModule.field(master, "mHandler");
-        nativeCompletion = Class.forName("Eh.a", false, cl)
+        nativeCompletion = Class.forName(BuildInfo.DONE, false, cl)
                 .getDeclaredConstructor(Object.class, int.class);
     }
 
-    void activate(Object module) { active = module; }
+    void activate(Object module) { directionUs = 0; active = module; }
+
+    void directionChanged() { directionUs = android.os.SystemClock.elapsedRealtimeNanos() / 1000L; }
+
+    long directionUs(Object task) {
+        Shot shot = matching(task);
+        return shot == null ? 0L : shot.directionUs;
+    }
 
     void deactivate(Object module) {
         if (active == module) { active = null; current = null; }
@@ -62,9 +70,9 @@ final class CaptureCompletion {
                 Shot old = current;
                 if (old != null && old.module == module && old.task == p.args[0]) return;
                 Runnable completion = (Runnable) nativeCompletion.newInstance(
-                        imageCallback.get(p.thisObject), 2);
+                        imageCallback.get(p.thisObject), Integer.parseInt(BuildInfo.DONE_CASE));
                 current = new Shot(module, p.args[0], selected, completion,
-                        (Handler) handler.get(module));
+                        (Handler) handler.get(module), directionUs);
                 LiveMotionModule.log("capture bind task=" + System.identityHashCode(p.args[0])
                         + " type=" + selected);
             }
@@ -142,10 +150,12 @@ final class CaptureCompletion {
         final String type;
         final Runnable completion;
         final Handler handler;
+        final long directionUs;
         boolean jpeg, video, queued;
-        Shot(Object module, Object task, String type, Runnable completion, Handler handler) {
+        Shot(Object module, Object task, String type, Runnable completion, Handler handler, long directionUs) {
             this.module = module; this.task = task; this.type = type;
             this.completion = completion; this.handler = handler;
+            this.directionUs = directionUs;
         }
     }
 }

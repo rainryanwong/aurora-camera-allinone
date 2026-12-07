@@ -140,6 +140,22 @@ root_same_file() {
     [ "$source_id" = "$target_id" ]
 }
 
+# Some managers move system/ into a separate image after customize.sh.
+# The installed runtime manifest still identifies the original ZIP entry.
+root_vendor_library_matches() {
+    local moddir=$1 name=$2 visible=$3 entry packaged expected actual
+    entry="system/vendor/lib64/$name"
+    packaged="$moddir/$entry"
+    [ -s "$visible" ] || return 1
+    if [ -f "$packaged" ]; then
+        root_same_file "$packaged" "$visible" || "$BB" cmp -s "$packaged" "$visible"
+        return $?
+    fi
+    expected=$("$BB" awk -v entry="$entry" '$2 == entry {print $1; exit}' "$moddir/runtime.sha256") || return 1
+    actual=$("$BB" sha256sum < "$visible") || return 1
+    [ "${#expected}" = 64 ] && [ "${actual%% *}" = "$expected" ]
+}
+
 root_path_mount_id() (
     exec 3<"$1" || exit 1
     while read -r field value rest; do

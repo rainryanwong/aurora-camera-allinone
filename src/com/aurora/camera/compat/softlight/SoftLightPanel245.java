@@ -1,5 +1,6 @@
 package com.aurora.camera.compat.softlight;
 
+import com.aurora.camera.compat.BuildInfo;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Paint;
@@ -30,22 +31,24 @@ public final class SoftLightPanel245 {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Constructor<?> row;
     private final Method add,theme,themeStyle,style,clickable;
-    private final Field parent,fragmentMode;
+    private final Field parent,fragmentMode,sourceRows;
     private WeakReference<Object> fragment=new WeakReference<>(null);
     private LinearLayout panel;
     private int panelMode=-1;
     private int selectedTextColor,normalTextColor;
     private boolean binding,posted;
     public SoftLightPanel245(Host h,SoftLightRuntime245 r)throws ReflectiveOperationException{
-        host=h;runtime=r;parent=h.field("p5.q","b0");fragmentMode=h.field("com.android.camera.fragment.h","mCurrentMode");
-        add=h.method("p5.q","ys",View.class,boolean.class,int.class,int.class,LinearLayout.LayoutParams.class,int.class);
+        host=h;runtime=r;parent=h.field(BuildInfo.SOFT_ROW_OWNER,BuildInfo.SOFT_COLUMN);fragmentMode=h.field(BuildInfo.AI_RESET_BASE,"mCurrentMode");
+        add=h.method(BuildInfo.SOFT_ROW_OWNER,BuildInfo.SOFT_ROW_METHOD,View.class,boolean.class,int.class,int.class,LinearLayout.LayoutParams.class,int.class);
         row=h.type(CONTROL+"$b").getDeclaredConstructor();row.setAccessible(true);
         h.field(CONTROL+"$b","b");h.field(CONTROL+"$b","c");h.field(CONTROL+"$b","h");
-        h.field(CONTROL,"m");h.field(CONTROL,"P");h.field(CONTROL,"r");h.field(CONTROL,"j");h.field(CONTROL,"l");
+        sourceRows=h.field(CONTROL,BuildInfo.LEGACY_CAMERA ? "P" : "N");
+        if(sourceRows.getType()!=ArrayList.class)throw new NoSuchFieldException("Unexpected soft-light source row type: "+sourceRows);
+        h.field(CONTROL,"m");h.field(CONTROL,"r");h.field(CONTROL,"j");h.field(CONTROL,"l");
         h.method(CONTROL,"c",String.class,int.class,h.type(CONTROL+"$b"));h.method(CONTROL,"setIndex",int.class);
-        h.method(CONTROL,"setSlideSwitchListener",h.type("a5.c"));h.method("a5.c","a",int.class,String.class);h.method("a5.c","b");
-        theme=h.method("q9.a","a");themeStyle=h.method("q9.b","f");style=h.method("r9.D","e",Context.class,int.class);clickable=h.method("V6.b","b");
-        for(String name:new String[]{"a","b","c","d","e","f","g","h","i","j"})h.field("r9.D$a",name);
+        h.method(CONTROL,"setSlideSwitchListener",h.type(BuildInfo.SOFT_LISTENER));h.method(BuildInfo.SOFT_LISTENER,"a",int.class,String.class);h.method(BuildInfo.SOFT_LISTENER,"b");
+        theme=h.method("q9.a","a");themeStyle=h.method("q9.b","f");style=h.method(BuildInfo.SOFT_THEME,"e",Context.class,int.class);clickable=h.method(BuildInfo.LEGACY_CAMERA ? "V6.b" : "V6.c","b");
+        for(String name:new String[]{"a","b","c","d","e","f","g","h","i","j"})h.field(BuildInfo.SOFT_THEME+"$a",name);
         for(String name:new String[]{"setChildWidth","setChildHeight","setmChildMargin","setIndicatorColor","setSelectColor","setBackgroundColor","setNormalColor","setType"})h.method(CONTROL,name,int.class);
         h.method(CONTROL,"setSemicircleRectStyle",boolean.class);h.method(CONTROL,"getBackgroundPaint");h.method("f2.e","a",int.class,boolean.class);h.field("f2.e","c");
     }
@@ -63,15 +66,15 @@ public final class SoftLightPanel245 {
         return ((Integer)XposedHelpers.getObjectField(s,"d"));
     }
     private void create(Context context){
-        int layout=context.getResources().getIdentifier("fgt","layout","com.android.camera");
+        int layout=Integer.parseInt(BuildInfo.SOFT_SWITCH_LAYOUT);
         panel=(LinearLayout)LayoutInflater.from(context).inflate(layout,null);
         ArrayList<Object> rows=new ArrayList<>();
         try{for(int i=0;i<LABELS.length;i++){Object item=row.newInstance();XposedHelpers.setObjectField(item,"b",Integer.toString(i));XposedHelpers.setIntField(item,"c",android.R.string.cancel);XposedHelpers.setObjectField(item,"h","柔光效果，"+LABELS[i]);rows.add(item);}}
         catch(ReflectiveOperationException failure){throw new IllegalStateException(failure);}
-        XposedHelpers.setObjectField(panel,"m",rows);XposedHelpers.setObjectField(panel,"P",rows);XposedHelpers.setBooleanField(panel,"r",true);
+        XposedHelpers.setObjectField(panel,"m",rows);XposedHelpers.setObjectField(panel,sourceRows.getName(),rows);XposedHelpers.setBooleanField(panel,"r",true);
         panel.setTag(TYPE);call(panel,"setType",TYPE);applyStyle();
         for(int i=0;i<rows.size();i++){call(panel,"c","0",i,rows.get(i));((TextView)panel.getChildAt(i)).setText(LABELS[i]);}
-        try{call(panel,"setSlideSwitchListener",Proxy.newProxyInstance(host.loader,new Class<?>[]{host.type("a5.c")},(proxy,m,args)->{
+        try{call(panel,"setSlideSwitchListener",Proxy.newProxyInstance(host.loader,new Class<?>[]{host.type(BuildInfo.SOFT_LISTENER)},(proxy,m,args)->{
             if(m.getDeclaringClass()==Object.class)return Options229.objectMethod(proxy,m.getName(),args);
             if(m.getName().equals("b"))return !(Boolean)SoftLightRuntime245.invoke(clickable,null);
             if(m.getName().equals("a")){runtime.select(Integer.parseInt((String)args[1]));render();return null;}

@@ -23,11 +23,13 @@ static String text(Object o){return new Gson().toJson(plain(o));}}''',
 final Map<String,Object> values=new LinkedHashMap<>();public JSONObject(){}public JSONObject(String s){values.putAll(((JSONObject)Codec.from(com.google.gson.JsonParser.parseString(s))).values);}
 public JSONObject put(String k,Object v){values.put(k,v);return this;}public boolean has(String k){return values.containsKey(k);}
 Object required(String k){if(!has(k))throw new IllegalStateException("missing JSON key "+k);return values.get(k);}
+public Object get(String k){return required(k);}public String getString(String k){return (String)required(k);}public String optString(String k,String d){return has(k)?getString(k):d;}
 public int getInt(String k){return ((Number)required(k)).intValue();}public int optInt(String k,int d){return has(k)?getInt(k):d;}
 public boolean getBoolean(String k){return (Boolean)required(k);}public JSONObject getJSONObject(String k){return (JSONObject)required(k);}
 public JSONArray getJSONArray(String k){return (JSONArray)required(k);}public String toString(){return Codec.text(this);}public String toString(int n){return toString();}}''',
  'org/json/JSONArray.java':'''package org.json;import java.util.*;public class JSONArray {final List<Object> values=new ArrayList<>();
 public JSONArray(){}public JSONArray(Collection<?> c){values.addAll(c);}public JSONArray put(Object v){values.add(v);return this;}
+public JSONObject getJSONObject(int i){return (JSONObject)values.get(i);}
 public int length(){return values.size();}public String getString(int i){return (String)values.get(i);}}''',
  'android/database/Cursor.java':'''package android.database;import java.util.*;public class Cursor implements AutoCloseable {
 final List<Object[]> rows;int index=-1;public Cursor(List<Object[]> r){rows=r;}public boolean moveToNext(){return ++index<rows.size();}

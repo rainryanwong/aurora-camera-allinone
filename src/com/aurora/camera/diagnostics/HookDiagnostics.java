@@ -34,7 +34,7 @@ public final class HookDiagnostics {
     private HookDiagnostics() {}
 
     public static void start(String dataDir, String component, String version) {
-        journal = new Journal(new File(dataDir, "cache/aurora-hooks-" + component + ".tsv"), version);
+        journal = new Journal(new File(dataDir, "cache/aurora-hooks-" + component + ".tsv"), component, version);
         journal.add("started");
     }
 
@@ -194,6 +194,8 @@ public final class HookDiagnostics {
 
     private static void failure(String state, String group, Throwable failure) {
         event("error", group, state, failure.toString());
+        Journal current = journal;
+        if (current != null) current.report(group, state);
         Log.e(TAG, state + " " + group, failure);
     }
 
@@ -226,6 +228,7 @@ public final class HookDiagnostics {
         void error(String stage, Throwable error) {
             if (!failed.get() && failed.compareAndSet(false, true)) {
                 write(stage, error.toString());
+                journal.report(group, stage);
                 Log.e(TAG, group + " " + stage + " " + target, error);
             }
         }
@@ -237,6 +240,7 @@ public final class HookDiagnostics {
 
     private static final class Journal {
         private final File file;
+        private final String component;
         private final String version;
         private final ScheduledExecutorService writer = Executors.newSingleThreadScheduledExecutor(
                 task -> new Thread(task, "AuroraHookDiagnostics"));
@@ -244,9 +248,40 @@ public final class HookDiagnostics {
         private final AtomicInteger nextId = new AtomicInteger();
         private boolean initialized;
 
-        Journal(File file, String version) {
+        Journal(File file, String component, String version) {
             this.file = file;
+            this.component = component;
             this.version = version;
+        }
+
+        // Use the existing journal worker only after an actual failure. Nothing runs periodically.
+        private final java.util.Set<String> reported = new java.util.HashSet<>();
+        synchronized void report(String group, String stage) {
+            String key = String.valueOf(group) + "/" + stage;
+            if (!reported.add(key)) return;
+            writer.execute(() -> deliverReport(group, stage, false));
+        }
+
+        private void deliverReport(String group, String stage, boolean retried) {
+            try {
+                android.app.Application app = (android.app.Application) Class.forName("android.app.ActivityThread")
+                        .getMethod("currentApplication").invoke(null);
+                if (app == null && !retried) {
+                    // Resolution can fail before Application.attach completes.
+                    writer.schedule(() -> deliverReport(group, stage, true), 1, TimeUnit.SECONDS);
+                    return;
+                }
+                if (app == null) throw new IllegalStateException("Host application not attached");
+                android.content.Intent event = new android.content.Intent("com.aurora.camera.compat.action.REPORT_FAULT")
+                        .setComponent(new android.content.ComponentName("com.aurora.camera.compat",
+                                "com.aurora.camera.compat.trace.FaultNotification$Receiver"))
+                        .addFlags(android.content.Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
+                        .putExtra("component", component).putExtra("group", group).putExtra("stage", stage);
+                app.sendOrderedBroadcast(event, null,
+                        android.app.BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle());
+            } catch (Exception | LinkageError error) {
+                Log.w(TAG, "Cannot post module fault notification", error);
+            }
         }
 
         synchronized void add(String... fields) {

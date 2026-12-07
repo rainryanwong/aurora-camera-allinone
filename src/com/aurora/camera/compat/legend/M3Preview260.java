@@ -41,15 +41,20 @@ public final class M3Preview260 {
     private volatile Object activeModule;
     private M3Parameters260 parameters;
     private static final class Exposure {final int lux;final float zoom;Exposure(int lux,float zoom){this.lux=lux;this.zoom=zoom;}}
-    public M3Preview260(Host h)throws ReflectiveOperationException{
-        host=h;global=h.method("g2.a","g");mode=h.method("u2.Y","D",int.class);intent=h.field("u2.Y","u");
-        repository=h.method("g2.a","a");component=h.method("Xh.b","x",Class.class);legend=h.type("r2.B");value=h.method("com.android.camera.data.data.c","getComponentValue",int.class);
-        controller=h.method("com.xiaomi.camera.effect.EffectController","u");mainEngine=h.field("com.xiaomi.camera.effect.EffectController","V");engine=h.method("F8.j","Z0");oes=h.field("Iu.s","B");
+    public M3Preview260(Host h, Class<?> legend, Method engine, Method render, Method swap,
+            String inputName, String outputName, Method release, Class<?> captureCallback)throws ReflectiveOperationException{
+        host=h;global=h.method("g2.a","g");mode=h.method(global.getReturnType(),"D",int.class);intent=h.field(global.getReturnType(),"u");
+        repository=h.method("g2.a","a");component=h.method("Xh.b","x",Class.class);this.legend=legend;value=h.method("com.android.camera.data.data.c","getComponentValue",int.class);
+        controller=h.method("com.xiaomi.camera.effect.EffectController","u");mainEngine=h.field("com.xiaomi.camera.effect.EffectController","V");this.engine=engine;oes=h.field(engine.getReturnType(),"B");
         shader=h.method("com.xiaomi.gl.ShaderManager","getShaderByType",int.class);initialize=h.method("Ru.a","c");textureTarget=h.field("Ru.a","b");program=h.field("Ru.a","c");
         for(Method m:h.type("Ru.a").getDeclaredMethods())if(m.getName().equals("a"))draws.add(m);
-        hasRender=h.method("Iu.s","l");render=h.method("Iu.s","e",boolean.class);ready=h.field("Iu.s","f0");buffers=h.field("Iu.s","D");input=h.field("Ju.a","a");output=h.field("Ju.a","b");swap=h.method("Ju.a","d");
+        Class<?> renderEngine=render.getDeclaringClass();
+        if(engine.getReturnType()!=renderEngine)throw new NoSuchMethodException("M3 main preview engine");
+        hasRender=h.method(renderEngine,"l");this.render=render;ready=h.field(renderEngine,"f0");buffers=h.field(renderEngine,"D");
+        if(buffers.getType()!=swap.getDeclaringClass())throw new NoSuchMethodException("M3 preview buffers");
+        input=h.field(buffers.getType(),inputName);output=h.field(buffers.getType(),outputName);this.swap=swap;
         bufferWidth=h.method("Ju.b","d");bufferHeight=h.method("Ju.b","b");bufferTexture=h.method("Ju.b","c");bufferFbo=h.method("Ju.b","a");
-        release=h.method("Tu.w","f");rendererEngine=h.field("Tu.x","c");metadata=h.method("l9.y0$k","onCaptureCompleted",CameraCaptureSession.class,CaptureRequest.class,TotalCaptureResult.class);
+        this.release=release;rendererEngine=h.field(release.getDeclaringClass().getSuperclass(),"c");metadata=h.method(captureCallback,"onCaptureCompleted",CameraCaptureSession.class,CaptureRequest.class,TotalCaptureResult.class);
         active=h.method("com.android.camera.features.mode.legendary.LegendaryModule","onActive");
         inactive=h.method("com.android.camera.module.Camera2Module","onInactive");
         Class<?> sdk=h.type("com.xiaomi.milab.filtersdk.CandySDK");sdkConstructor=sdk.getDeclaredConstructor(int.class);sdkConstructor.setAccessible(true);handle=h.field(sdk,"a");

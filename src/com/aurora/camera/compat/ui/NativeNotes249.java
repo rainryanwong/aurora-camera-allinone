@@ -5,31 +5,33 @@ import com.aurora.camera.diagnostics.HookDiagnostics;
 import android.content.res.TypedArray;
 import android.view.View;
 import android.widget.TextView;
+import com.aurora.camera.compat.BuildInfo;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.StrictHook;
 import de.robv.android.xposed.XposedHelpers;
 import java.lang.reflect.Method;
 
-/** One native binder for the two fixed Classic/AUTH information rows. */
+/** One native binder for native settings information rows. */
 public final class NativeNotes249 {
-    private static final String AUTH="aurora_auth_note248",CLASSIC="aurora_classic_note249",STYLE="aurora.native.notes249.style";
+    private static final String AUTH="aurora_auth_note248",CLASSIC="aurora_classic_note249",CLOUD="aurora_cloud_controls_note",STYLE="aurora.native.notes249.style";
     private static boolean installed;
     private final NativePreferences240 preferences;
     private final Method bind;
     public NativeNotes249(Host host,NativePreferences240 preferences)throws ReflectiveOperationException{
         this.preferences=preferences;
-        bind=host.method("miuix.preference.TextPreference","D",host.type("androidx.preference.l"));
-        host.field("androidx.preference.Preference","r");host.field("miuix.preference.BasePreference","e0");host.field("miuix.preference.BasePreference","f0");
+        bind=host.method(BuildInfo.CS_NOTE_BIND_OWNER,BuildInfo.CS_NOTE_BIND_METHOD,host.type("androidx.preference.l"));
+        host.field("androidx.preference.Preference","r");host.field("miuix.preference.BasePreference",BuildInfo.CS_NOTE_CLICK);host.field("miuix.preference.BasePreference",BuildInfo.CS_NOTE_ANIMATION);
     }
     private static Object call(Object owner,String method,Object...args){return XposedHelpers.callMethod(owner,method,args);}
-    private static boolean isNote(Object preference){Object key=XposedHelpers.getObjectField(preference,"m");return AUTH.equals(key)||CLASSIC.equals(key);}
+    private static boolean isNote(Object preference){Object key=XposedHelpers.getObjectField(preference,"m");return AUTH.equals(key)||CLASSIC.equals(key)||CLOUD.equals(key);}
     public void addAuth(Object fragment,Object screen,String text){add(fragment,screen,AUTH,"aurora_auth_note_group248",text);}
     public void addClassic(Object fragment,Object screen,String text){add(fragment,screen,CLASSIC,"aurora_classic_note_group249",text);}
+    public void addCloud(Object fragment,Object screen,String text){add(fragment,screen,CLOUD,"aurora_cloud_controls_note_group",text);}
     private void add(Object fragment,Object screen,String key,String groupKey,String text){
         Object group=preferences.category(fragment,screen,groupKey,null,-1);
         if(call(group,"k0",key)!=null)return;
         Object row=preferences.text(fragment);call(row,"a0",key);call(row,"e0","使用说明");call(row,"c0",text);
-        XposedHelpers.setBooleanField(row,"t",false);XposedHelpers.setBooleanField(row,"r",false);XposedHelpers.setBooleanField(row,"e0",false);XposedHelpers.setBooleanField(row,"f0",false);call(group,"j0",row);
+        XposedHelpers.setBooleanField(row,"t",false);XposedHelpers.setBooleanField(row,"r",false);XposedHelpers.setBooleanField(row,BuildInfo.CS_NOTE_CLICK,false);XposedHelpers.setBooleanField(row,BuildInfo.CS_NOTE_ANIMATION,false);call(group,"j0",row);
     }
     public void install(){
         synchronized(NativeNotes249.class){

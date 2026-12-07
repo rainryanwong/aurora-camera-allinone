@@ -5,6 +5,9 @@ classic_inherit_setting() {
     local installed=/data/adb/modules/camera68_aurora_allinone
     local standalone=/data/adb/modules/aurora_classic_provider
     if [ -d "$installed/classic" ]; then
+        if [ -f "$installed/classic/enable-dcg16" ]; then
+            touch "$MODPATH/classic/enable-dcg16" || return 1
+        fi
         [ -f "$installed/classic/enable-native" ] || return 0
     else
         [ -f "$standalone/enable-native" ] && [ ! -e "$standalone/disable" ] &&

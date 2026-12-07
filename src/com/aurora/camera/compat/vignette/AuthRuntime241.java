@@ -3,6 +3,7 @@ package com.aurora.camera.compat.vignette;
 import com.aurora.camera.diagnostics.HookDiagnostics;
 
 import android.util.Log;
+import com.aurora.camera.compat.BuildInfo;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.StrictHook;
 import com.aurora.camera.compat.classic.ClassicCatalog239;
@@ -29,7 +30,7 @@ public final class AuthRuntime241 {
     }
     public AuthRuntime241(Host host)throws ReflectiveOperationException{
         preview=new ClassicPreview241(host);classic=host.type("Tu.c");
-        draw=host.method("Tu.h","g",host.type("Iu.w"));
+        draw=host.method(BuildInfo.CS_DRAW_OWNER,BuildInfo.CS_DRAW_METHOD,host.type(BuildInfo.CS_DRAW_INPUT));
         attribute=host.field("Tu.h","G");token=host.field("Mu.d","b");
         sdk=host.field("Tu.h","K");rebuild=host.field("Tu.h","N");
         configure=host.method("com.xiaomi.milab.filtersdk.CandySDK","configPipeline",long.class,String.class);

@@ -26,10 +26,10 @@ final class VideoOpenGate implements HookPlan {
     private final int openGateTitle, openGateDescription;
 
     VideoOpenGate(Host host) throws ReflectiveOperationException {
-        Class<?> ratios = host.type("r2.T");
+        Class<?> ratios = host.type(BuildInfo.IMAGE_GATE_BUILD_OWNER);
         Class<?> row = host.type("com.android.camera.data.data.d");
-        buildRatios = host.method(ratios, "t", int.class, int.class, host.type("l9.g"));
-        appendNativeRatio = host.method(ratios, "m", ArrayList.class);
+        buildRatios = host.method(ratios, BuildInfo.IMAGE_GATE_BUILD_METHOD, int.class, int.class, host.type("l9.g"));
+        appendNativeRatio = host.method(ratios, BuildInfo.IMAGE_GATE_ROW_METHOD, ArrayList.class);
         selectable = host.field(ratios, "d");
         items = host.field("com.android.camera.data.data.c", "mItems");
         value = host.field(row, "r");
@@ -37,23 +37,23 @@ final class VideoOpenGate implements HookPlan {
         description = host.field(row, "n");
         iconFields = new Field[] {host.field(row, "c"), host.field(row, "f"),
                 host.field(row, "g"), host.field(row, "h")};
-        iconProvider = host.field("Y6.j", "a");
-        ratioIcon = host.method("Y6.k", "V", String.class);
+        iconProvider = host.field(BuildInfo.IMAGE_GATE_ICONS_OWNER, BuildInfo.IMAGE_GATE_ICONS_METHOD);
+        ratioIcon = host.method(BuildInfo.IMAGE_GATE_ICON_OWNER, BuildInfo.IMAGE_GATE_ICON_METHOD, String.class);
         openGateTitle = host.field("Rh.e", "pref_camera_picturesize_entry_opengate").getInt(null);
         openGateDescription = host.field("Rh.e", "accessibility_picturesize_opengate_button").getInt(null);
-        isOpenGate = host.method("com.android.camera.data.data.n", "W", int.class);
-        Class<?> qualityRange = host.type("r2.r1$a");
-        qualityMenuLimits = host.method("r2.h0", "C", qualityRange, ArrayList.class,
+        isOpenGate = host.method(BuildInfo.IMAGE_GATE_ACTIVE_OWNER, BuildInfo.IMAGE_GATE_ACTIVE_METHOD, int.class);
+        Class<?> qualityRange = host.type(BuildInfo.VLQ_CONFIG);
+        qualityMenuLimits = host.method(BuildInfo.VLQ_LIST_OWNER, BuildInfo.VLQ_LIST_METHOD, qualityRange, ArrayList.class,
                 int.class, host.type("l9.g"), int.class);
         sessionMode = host.field("y3.w", "a");
         sessionCamera = host.field("y3.w", "c");
-        operation = host.method("y3.f", "A", host.type("y3.x"));
-        cameras = host.method("v6.f", "R");
-        mainId = host.method("v6.f", "e");
+        operation = host.method(BuildInfo.IMAGE_GATE_SESSION_OWNER, BuildInfo.IMAGE_GATE_SESSION_METHOD, host.type("y3.x"));
+        cameras = host.method(BuildInfo.LENS_PROVIDER_OWNER, BuildInfo.LENS_PROVIDER_METHOD);
+        mainId = host.method(BuildInfo.LENS_PROVIDER_OWNER, "e");
         characteristics = host.field("l9.g", "d");
         maxFps = host.field(qualityRange, "d");
-        layout = host.method("A8.O", "f", int.class, int.class);
-        transitionLayout = host.method("Lr.X", "b", int.class, int.class, String.class);
+        layout = host.method(BuildInfo.IMAGE_GATE_LAYOUT_OWNER, BuildInfo.IMAGE_GATE_LAYOUT_METHOD, int.class, int.class);
+        transitionLayout = host.method(BuildInfo.IMAGE_GATE_TRANSITION_OWNER, BuildInfo.IMAGE_GATE_TRANSITION_METHOD, int.class, int.class, String.class);
     }
 
     @Override public String id() { return "video-open-gate"; }

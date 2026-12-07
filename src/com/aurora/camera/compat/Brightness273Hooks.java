@@ -21,13 +21,15 @@ import static de.robv.android.xposed.XposedHelpers.*;
 
 /** Brightness boost in the host's saved top-bar/menu/editor layout. */
 public final class Brightness273Hooks implements HookPlan {
-    private static final int TOKEN=3273, TITLE=0x7e140273, ICON=0x7f0809ab;
+    private static final int TOKEN=3273, TITLE=0x7e140273;
     private final Host host;
     private final Options229 options;
     private final MiuixDialogs dialogs;
     private final BrightnessBoost273 boost;
     private final Method factory,available,editor,defaults,candidates,dispatch,settings,text,pause,resume,focus,streetMenu,windowAttributes,modeChange,componentWrite,masterEnabled,dolbyEnabled;
     private final java.lang.reflect.Field currentMode;
+    private final Method topRefresh,trayRebuild,traySelect,topState,menuState;
+    private int icon;
     private final Object unsafe;
     private final Method allocate;
     private final Class<?> rowType,cameraType,masterType,dolbyType;
@@ -35,12 +37,16 @@ public final class Brightness273Hooks implements HookPlan {
     public static HookPlan resolve(Host host)throws ReflectiveOperationException{return new Brightness273Hooks(host);}
     private Brightness273Hooks(Host h)throws ReflectiveOperationException{
         host=h;options=new Options229(h);dialogs=new MiuixDialogs(h);
-        h.method("E1.g5","d",Context.class,String.class);
-        boost=new BrightnessBoost273(h,this::refresh,message->callStaticMethod(type("E1.g5"),"d",options.context(),message));
-        factory=h.method("X9.w5","E",int.class);available=h.method("u2.y","T",int.class,ArrayList.class);
-        editor=h.method("u2.y","Y",ArrayList.class,boolean.class);
-        defaults=h.method("Y9.O","f",int.class,Optional.class);candidates=h.method("Y9.O","b",int.class,Optional.class);
-        dispatch=h.method("r6.W","fk",int.class);
+        Method toast=h.method(BuildInfo.BRIGHT_TOAST_OWNER,BuildInfo.BRIGHT_TOAST_METHOD,Context.class,String.class);
+        boost=new BrightnessBoost273(h,this::refresh,message->callStaticMethod(toast.getDeclaringClass(),toast.getName(),options.context(),message));
+        factory=h.method(BuildInfo.BRIGHT_FACTORY_OWNER,BuildInfo.BRIGHT_FACTORY_METHOD,int.class);
+        available=h.method(BuildInfo.BRIGHT_AVAILABLE_OWNER,BuildInfo.BRIGHT_AVAILABLE_METHOD,int.class,ArrayList.class);
+        editor=h.method(available.getDeclaringClass(),"Y",ArrayList.class,boolean.class);
+        h.method(available.getDeclaringClass(),"U",int.class);
+        h.method(available.getDeclaringClass(),"c0",ArrayList.class);
+        defaults=h.method(BuildInfo.BRIGHT_DEFAULTS_OWNER,BuildInfo.BRIGHT_DEFAULTS_METHOD,int.class,Optional.class);
+        candidates=h.method(defaults.getDeclaringClass(),"b",int.class,Optional.class);
+        dispatch=h.method(BuildInfo.BRIGHT_DISPATCH_OWNER,BuildInfo.BRIGHT_DISPATCH_METHOD,int.class);
         settings=h.method("com.android.camera.fragment.settings.CameraAdvancePreferenceFragment","registerPreferenceListener");
         text=Resources.class.getDeclaredMethod("getText",int.class);pause=Activity.class.getDeclaredMethod("onPause");
         cameraType=h.type("com.android.camera.Camera");rowType=h.type("com.android.camera.data.data.d");
@@ -52,16 +58,39 @@ public final class Brightness273Hooks implements HookPlan {
         masterEnabled=h.method(masterType,"p");dolbyEnabled=h.method(dolbyType,"p");
         componentWrite=h.method("com.android.camera.data.data.c","setComponentValue",int.class,String.class);
         Class<?> start=h.type("com.android.camera.module.loader.base.StartControl");h.method(start,"getTargetMode");
-        modeChange=h.method(cameraType,"i8",start);
-        currentMode=h.field("com.android.camera.module.c0","a");
+        modeChange=h.method(BuildInfo.BRIGHT_MODE_CHANGE_OWNER,BuildInfo.BRIGHT_MODE_CHANGE_METHOD,start);
+        currentMode=h.field(BuildInfo.LEGACY_CAMERA?"com.android.camera.module.c0":"com.android.camera.module.Z","a");
         h.method("g2.a","a");h.method("Xh.b","x",Class.class);
         h.method(masterType,"isSwitchOn",int.class);h.method(dolbyType,"isSwitchOn",int.class);
         Class<?> type=Class.forName("sun.misc.Unsafe");java.lang.reflect.Field singleton=type.getDeclaredField("theUnsafe");singleton.setAccessible(true);unsafe=singleton.get(null);
         allocate=type.getDeclaredMethod("allocateInstance",Class.class);allocate.setAccessible(true);
         h.type("b5.i$a").getDeclaredConstructor();h.type("b5.j$a").getDeclaredConstructor();h.method("b5.j$a","a");
         h.type("b5.a$a").getDeclaredConstructor();h.method("b5.a$a","a");
-        h.method("R6.o1","X0",int[].class);h.type("M1.c").getDeclaredConstructor(int.class);
+        topState=stateCallback(h.type("b5.i$c"),h.type("b5.j"));
+        menuState=stateCallback(h.type("b5.i$b"),h.type("b5.a"));
+        topRefresh=h.method("R6.o1",BuildInfo.LEGACY_CAMERA?"X0":"b1",int[].class);
+        trayRebuild=h.method("R6.s1",BuildInfo.LEGACY_CAMERA?"y9":"E9");
+        traySelect=h.method("T6.a",BuildInfo.LEGACY_CAMERA?"bq":"lq",int.class,int.class);
         h.method("miuix.appcompat.app.l","l",int.class);
+    }
+    static Method stateCallback(Class<?> callback,Class<?> state)throws NoSuchMethodException{
+        Method found=null;
+        for(Method method:callback.getDeclaredMethods()){
+            if(!java.lang.reflect.Modifier.isAbstract(method.getModifiers())||method.getReturnType()!=state
+                    ||!java.util.Arrays.equals(method.getParameterTypes(),new Class<?>[]{int.class}))continue;
+            if(found!=null)throw new NoSuchMethodException("Ambiguous callback in "+callback);
+            found=method;
+        }
+        if(found==null)throw new NoSuchMethodException("Missing callback in "+callback);
+        return found;
+    }
+    private int icon(){
+        if(icon==0){
+            Context ctx=options.context();
+            icon=ctx.getResources().getIdentifier("ic_white_balance_sunlight_normal_cv","drawable",ctx.getPackageName());
+            if(icon==0)throw new Resources.NotFoundException("ic_white_balance_sunlight_normal_cv");
+        }
+        return icon;
     }
     public String id(){return "273.brightness-boost";}
     private static boolean supports(int mode){
@@ -72,10 +101,14 @@ public final class Brightness273Hooks implements HookPlan {
     private Object call(Object target,String name,Object...args){return callMethod(target,name,args);}
     private void refresh(){
         @SuppressWarnings("unchecked") Optional<Object> top=(Optional<Object>)callStaticMethod(type("R6.o1"),"a");
-        top.ifPresent(target->call(target,"X0",new int[]{TOKEN}));
+        top.ifPresent(target->call(target,topRefresh.getName(),new int[]{TOKEN}));
         @SuppressWarnings("unchecked") Optional<Object> tray=(Optional<Object>)callStaticMethod(type("R6.s1"),"a");
-        @SuppressWarnings("unchecked") java.util.function.Consumer<Object> update=(java.util.function.Consumer<Object>)newInstance(type("M1.c"),1);
-        tray.ifPresent(update);
+        tray.ifPresent(target->{
+            if((Boolean)call(target,"isShowing")){
+                call(target,trayRebuild.getName());
+                call(target,traySelect.getName(),2,7);
+            }
+        });
     }
     private int mode(){try{return currentMode.getInt(null);}catch(IllegalAccessException failure){throw new IllegalStateException(failure);}}
     private boolean videoRestricted(int mode){
@@ -89,15 +122,15 @@ public final class Brightness273Hooks implements HookPlan {
         Object builder=newInstance(type("b5.i$a"));setIntField(builder,"a",TOKEN);setIntField(builder,"b",8388613);
         setObjectField(builder,"c",Proxy.newProxyInstance(host.loader,new Class<?>[]{type("b5.i$c")},(proxy,method,args)->{
             if(method.getDeclaringClass()==Object.class)return Options229.objectMethod(proxy,method.getName(),args);
-            if(!method.getName().equals("c"))throw new IllegalStateException(method.toString());
-            Object state=newInstance(type("b5.j$a"));setIntField(state,"a",ICON);setIntField(state,"e",TITLE);
+            if(!method.equals(topState))throw new IllegalStateException(method.toString());
+            Object state=newInstance(type("b5.j$a"));setIntField(state,"a",icon());setIntField(state,"e",TITLE);
             setBooleanField(state,"g",boost.active());return call(state,"a");
         }));
         setObjectField(builder,"e",(View.OnClickListener)view->toggle());
         setObjectField(builder,"d",Proxy.newProxyInstance(host.loader,new Class<?>[]{type("b5.i$b")},(proxy,method,args)->{
             if(method.getDeclaringClass()==Object.class)return Options229.objectMethod(proxy,method.getName(),args);
-            if(!method.getName().equals("c"))throw new IllegalStateException(method.toString());
-            Object state=newInstance(type("b5.a$a"));setIntField(state,"a",ICON);setIntField(state,"c",TITLE);
+            if(!method.equals(menuState))throw new IllegalStateException(method.toString());
+            Object state=newInstance(type("b5.a$a"));setIntField(state,"a",icon());setIntField(state,"c",TITLE);
             setBooleanField(state,"f",boost.active());return call(state,"a");
         }));
         return newInstance(type("b5.i"),builder);
@@ -106,6 +139,7 @@ public final class Brightness273Hooks implements HookPlan {
         Object row=options.addAction(fragment,BrightnessBoost273.KEY,"亮度提升数值",String.valueOf(boost.value()),()->edit(fragment));
         Object root=getObjectField(fragment,"mPreferenceGroup");
         Object group=call(root,"k0",com.aurora.camera.compat.ui.NativePreferences240.CLASSIC_GROUP);
+        if(group==null||call(group,"k0",BrightnessBoost273.KEY)==row)return;
         call(root,"n0",row);setIntField(row,"g",3);call(group,"j0",row);
         Object asd=call(group,"k0","aurora_xiaomi_asd239");if(asd!=null){call(group,"n0",asd);setIntField(asd,"g",4);call(group,"j0",asd);}
     }
@@ -115,7 +149,7 @@ public final class Brightness273Hooks implements HookPlan {
         input.setSingleLine(true);input.setInputType(InputType.TYPE_CLASS_NUMBER);input.setText(String.valueOf(boost.value()));input.selectAll();
         LinearLayout content=new LinearLayout(context);int padding=Math.round(24*context.getResources().getDisplayMetrics().density);
         content.setPadding(padding,0,padding,0);content.addView(input,new LinearLayout.LayoutParams(-1,-2));
-        Dialog dialog=dialogs.builder(context).setTitle("亮度提升数值").setMessage("输入 2065–3600，默认 2065")
+        Dialog dialog=dialogs.builder(context).setTitle("亮度提升数值").setMessage("可输入 2065–3600，默认 2065。启用亮度提升时，请在 Root 管理器中给「相机」授予 Root 权限。")
             .setView(content).setNegativeButton("取消",null).setPositiveButton("保存",null).show();
         View save=(View)call(dialog,"l",android.content.DialogInterface.BUTTON_POSITIVE);
         save.setOnClickListener(view->{
@@ -168,8 +202,8 @@ public final class Brightness273Hooks implements HookPlan {
                 for(Object row:items)if(String.valueOf(TOKEN).equals(getObjectField(row,"r")))return;
                 Object row=allocate.invoke(unsafe,rowType);
                 for(String name:new String[]{"c","d","e","f","g","i","k","l"})setIntField(row,name,-1);
-                setObjectField(row,"r",String.valueOf(TOKEN));setIntField(row,"c",ICON);setIntField(row,"l",TITLE);setIntField(row,"j",0);
-                @SuppressWarnings("unchecked") List<Integer> normalized=(List<Integer>)callStaticMethod(type("u2.y"),"c0",p.args[0]);
+                setObjectField(row,"r",String.valueOf(TOKEN));setIntField(row,"c",icon());setIntField(row,"l",TITLE);setIntField(row,"j",0);
+                @SuppressWarnings("unchecked") List<Integer> normalized=(List<Integer>)callStaticMethod(available.getDeclaringClass(),"c0",p.args[0]);
                 items.add(Math.min(normalized.indexOf(TOKEN),items.size()),row);
             }
         });

@@ -4,6 +4,8 @@ import com.aurora.camera.diagnostics.HookDiagnostics;
 
 import android.content.Context;
 import android.util.Log;
+import android.system.StructStat;
+import android.system.OsConstants;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.StrictHook;
 import com.aurora.camera.compat.editor.Editor245Assets;
@@ -35,14 +37,15 @@ public final class CameraLeica248 {
         Ready(Path root,Set<String> ids){this.root=root;this.ids=Collections.unmodifiableSet(new LinkedHashSet<>(ids));}
     }
     private static final class Row {
-        final String source,relative,id,hash;byte[] bytes;
+        final String source,relative,id,hash;
+        final Map<File, StructStat> verified = new HashMap<>();
         Row(String source,String relative,String hash){this.source=source;this.relative=relative;this.hash=hash;this.id=relative.split("/")[1];}
     }
     private static Set<String> ids(String...values){return Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(values)));}
-    public CameraLeica248(Host h) throws ReflectiveOperationException {
+    public CameraLeica248(Host h, Class<?> photo, String themeOwner, String deviceOwner) throws ReflectiveOperationException {
         host=h;context=h.method("com.xiaomi.camera.basic.Global","getContext");
-        photoManager=h.type("Gg.T");filter=h.method("Gg.O","d",boolean.class);
-        theme=h.method("Gg.B","invoke",Object.class);device=h.method("Gg.x","invoke",Object.class);
+        photoManager=photo;filter=h.method(photo.getSuperclass(),"d",boolean.class);
+        theme=h.method(themeOwner,"invoke",Object.class);device=h.method(deviceOwner,"invoke",Object.class);
         itemPath=h.field("com.xiaomi.cam.watermark.a","a");
         if(filter.getReturnType()!=void.class||theme.getReturnType()!=Object.class||device.getReturnType()!=Object.class||itemPath.getType()!=Path.class)
             throw new NoSuchMethodException("CameraLeica248 pinned filter ABI differs");
@@ -53,14 +56,12 @@ public final class CameraLeica248 {
             byte[] buffer=new byte[8192];int count;while((count=in.read(buffer))!=-1)out.write(buffer,0,count);return out.toByteArray();
         }
     }
-    /** The caller holds the existing camera publication guard through this operation and native parsing. */
-    public void prepare(File directory) throws Exception {
-        ready=new Ready(null,Collections.emptySet());
-        Context app=(Context)context.invoke(null);
-        if(app==null||app.getApplicationInfo()==null||app.getApplicationInfo().sourceDir==null)throw new IOException("Camera source APK is unavailable");
-        Path root=directory.getCanonicalFile().toPath();
+    private Map<String,List<Row>> manifest;
+
+    private Map<String,List<Row>> templates() throws IOException {
+        if (manifest != null) return manifest;
         Map<String,List<Row>> templates=new LinkedHashMap<>();Set<String> names=new HashSet<>();int nativeCount=0,donorCount=0;
-        try(ZipFile module=new ZipFile(host.requireModuleResources());ZipFile stock=new ZipFile(app.getApplicationInfo().sourceDir)) {
+        try(ZipFile module=new ZipFile(host.requireModuleResources())) {
             ZipEntry manifest=module.getEntry("assets/camerawm248/leica248.tsv");
             if(manifest==null)throw new IOException("Camera Leica manifest is missing");
             byte[] encoded=bytes(module.getInputStream(manifest));
@@ -76,41 +77,82 @@ public final class CameraLeica248 {
                 templates.computeIfAbsent(row.id,k->new ArrayList<>()).add(row);
             }
             if(nativeCount!=163||donorCount!=22||templates.size()!=10)throw new IOException("Incomplete camera Leica publication manifest");
-            Set<String> available=new LinkedHashSet<>();List<String> conflicts=new ArrayList<>();int created=0;
-            for(Map.Entry<String,List<Row>> template:templates.entrySet()) {
-                boolean conflict=false;
-                for(Row row:template.getValue()) {
-                    File target=new File(directory,row.relative).getCanonicalFile();
-                    if(!target.toPath().startsWith(root))throw new IOException("Camera Leica destination escapes native root");
-                    if(target.exists()&&(!target.isFile()||!row.hash.equals(Editor245Assets.sha(Files.readAllBytes(target.toPath()))))) {conflicts.add(row.relative);conflict=true;}
-                }
-                if(!conflict)available.add(template.getKey());
-            }
-            // Keep the native parse guard, but load only missing resources from
-            // templates whose existing files matched. Validate before writing.
-            for(String id:available)for(Row row:templates.get(id)) {
-                if(Files.exists(new File(directory,row.relative).toPath()))continue;
-                ZipFile zip=row.source.equals("native")?stock:module;
-                String path=(row.source.equals("native")?"assets/watermarks/":"assets/camerawm248/")+row.relative;
-                ZipEntry entry=zip.getEntry(path);if(entry==null)throw new IOException("Missing camera Leica source: "+path);
-                row.bytes=bytes(zip.getInputStream(entry));
-                if(!row.hash.equals(Editor245Assets.sha(row.bytes)))throw new IOException("Camera Leica source identity differs: "+row.relative);
-            }
-            for(String id:available)for(Row row:templates.get(id)) {
-                if(row.bytes!=null) {
-                    Path target=new File(directory,row.relative).toPath();
-                    Files.createDirectories(target.getParent());Path temporary=Files.createTempFile(target.getParent(),".leica248-",".tmp");
-                    try {
-                        try(FileOutputStream stream=new FileOutputStream(temporary.toFile())){stream.write(row.bytes);stream.getFD().sync();}
-                        Files.move(temporary,target);created++;
-                    } finally {Files.deleteIfExists(temporary);}
-                    if(!row.hash.equals(Editor245Assets.sha(Files.readAllBytes(target))))throw new IOException("Camera Leica publication verification failed: "+row.relative);
-                }
-            }
-            ready=new Ready(root,available);
-            Log.i(TAG,"verified Leica resources; readyIds="+available+"; created="+created+"; stockFiles=163; donorFiles=22");
-            if(!conflicts.isEmpty())Log.e(TAG,"Existing Leica template conflicts preserved; excluded templates: "+conflicts);
         }
+        manifest = templates;
+        return templates;
+    }
+
+    private boolean matches(File target, Row row, StructStat stat) throws IOException {
+        if (stat == null || !OsConstants.S_ISREG(stat.st_mode)) return false;
+        if (Editor245Assets.sameFile(row.verified.get(target), stat)) return true;
+        if (row.hash.equals(Editor245Assets.sha(Files.readAllBytes(target.toPath())))
+                && Editor245Assets.sameFile(stat, Editor245Assets.stat(target))) {
+            row.verified.put(target, stat);
+            return true;
+        }
+        row.verified.remove(target);
+        return false;
+    }
+    /** The caller holds the existing camera publication guard through this operation and native parsing. */
+    public void prepare(File directory) throws Exception {
+        ready=new Ready(null,Collections.emptySet());
+        Context app=(Context)context.invoke(null);
+        if(app==null||app.getApplicationInfo()==null||app.getApplicationInfo().sourceDir==null)throw new IOException("Camera source APK is unavailable");
+        Path root=directory.getCanonicalFile().toPath();
+        Map<String,List<Row>> templates = templates();
+        Set<String> available=new LinkedHashSet<>();List<String> conflicts=new ArrayList<>();int created=0;
+        for(Map.Entry<String,List<Row>> template:templates.entrySet()) {
+            boolean conflict=false;
+            for(Row row:template.getValue()) {
+                File target=new File(directory,row.relative).getCanonicalFile();
+                if(!target.toPath().startsWith(root))throw new IOException("Camera Leica destination escapes native root");
+                StructStat stat = Editor245Assets.stat(target);
+                if (stat == null) { row.verified.remove(target); continue; }
+                if (!matches(target, row, stat)) {conflicts.add(row.relative);conflict=true;}
+            }
+            if(!conflict)available.add(template.getKey());
+        }
+        // Keep the native parse guard, but load only missing resources from
+        // templates whose existing files matched. Validate before writing.
+        Map<Row, byte[]> missing = new LinkedHashMap<>();
+        for (String id : available) for (Row row : templates.get(id)) {
+            if (!Files.exists(root.resolve(row.relative))) missing.put(row, null);
+        }
+        if (!missing.isEmpty()) {
+            try (ZipFile module = new ZipFile(host.requireModuleResources());
+                 ZipFile stock = new ZipFile(app.getApplicationInfo().sourceDir)) {
+                for (Map.Entry<Row, byte[]> item : missing.entrySet()) {
+                    Row row = item.getKey();
+                    boolean nativeAsset = row.source.equals("native");
+                    ZipFile zip = nativeAsset ? stock : module;
+                    String path = (nativeAsset ? "assets/watermarks/" : "assets/camerawm248/") + row.relative;
+                    ZipEntry entry = zip.getEntry(path);
+                    if (entry == null) throw new IOException("Missing camera Leica source: " + path);
+                    byte[] data = bytes(zip.getInputStream(entry));
+                    if (!row.hash.equals(Editor245Assets.sha(data))) throw new IOException("Camera Leica source identity differs: " + path);
+                    item.setValue(data);
+                }
+            }
+            for (Map.Entry<Row, byte[]> item : missing.entrySet()) {
+                Row row = item.getKey();
+                Path target = root.resolve(row.relative);
+                Files.createDirectories(target.getParent());
+                Path temporary = Files.createTempFile(target.getParent(), ".leica248-", ".tmp");
+                try {
+                    try (FileOutputStream stream = new FileOutputStream(temporary.toFile())) {
+                        stream.write(item.getValue());
+                        stream.getFD().sync();
+                    }
+                    Files.move(temporary, target);
+                    created++;
+                } finally { Files.deleteIfExists(temporary); }
+                if (!matches(target.toFile(), row, Editor245Assets.stat(target.toFile())))
+                    throw new IOException("Camera Leica publication verification failed: " + row.relative);
+            }
+        }
+        ready=new Ready(root,available);
+        Log.i(TAG,"verified Leica resources; readyIds="+available+"; created="+created+"; stockFiles=163; donorFiles=22");
+        if(!conflicts.isEmpty())Log.e(TAG,"Existing Leica template conflicts preserved; excluded templates: "+conflicts);
     }
     private String eligible(Object item,Set<String> allowed) throws Exception {
         Ready current=filtering.get();if(current==null||current.root==null)return null;

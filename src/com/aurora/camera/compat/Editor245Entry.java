@@ -50,7 +50,7 @@ public final class Editor245Entry {
             } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
                 HookDiagnostics.resolutionFailed(failure);
             }
-        } else HookDiagnostics.skipped("EditorLegendaryGallery");
+        }
         try {
             HookDiagnostics.resolving("EditorAbi250");
             if (lp.appInfo == null || lp.appInfo.sourceDir == null) {
@@ -61,8 +61,11 @@ public final class Editor245Entry {
             }
             // Keep the original inode readable by delayed editor asset lookups after an APK update.
             moduleArchive = ParcelFileDescriptor.open(new File(moduleApkPath), ParcelFileDescriptor.MODE_READ_ONLY);
+            long resolutionStarted = android.os.SystemClock.elapsedRealtime();
             EditorAbi250 symbols = EditorAbi250.resolveCached(lp.appInfo.sourceDir, moduleApkPath,
                     new File(lp.appInfo.dataDir,"code_cache"),lp.classLoader);
+            Log.i(TAG, "editor symbols source=" + symbols.source + " elapsedMs="
+                    + (android.os.SystemClock.elapsedRealtime() - resolutionStarted));
             if(symbols.cacheIssue!=null)Log.e(TAG,symbols.cacheIssue);
             HookDiagnostics.resolved();
             HookDiagnostics.completed("EditorAbi250");

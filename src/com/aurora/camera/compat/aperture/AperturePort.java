@@ -1,5 +1,7 @@
 package com.aurora.camera.compat.aperture;
 
+import com.aurora.camera.compat.BuildInfo;
+
 import com.aurora.camera.diagnostics.HookDiagnostics;
 import com.aurora.camera.diagnostics.ObservedHook;
 
@@ -59,6 +61,20 @@ public final class AperturePort {
     private final Field autoValue;
     private final RowRenderer renderer;
     private final AiProfessionalAperture aiProfessional;
+    private static AperturePort installed;
+    private volatile String aiFixedValue;
+
+    /** Called from the stock preview sampler when AI switches physical lenses. */
+    public static void updateAiFixedLens(String fixed) throws ReflectiveOperationException {
+        AperturePort port=installed;
+        if(port==null || java.util.Objects.equals(fixed,port.aiFixedValue))return;
+        port.aiFixedValue=fixed;
+        port.aiProfessional.refreshLens(port.component(),fixed!=null);
+    }
+
+    public static void clearAiFixedLens() {
+        if(installed!=null)installed.aiFixedValue=null;
+    }
 
     private final ThreadLocal<Object> initializing = new ThreadLocal<>();
     private final ThreadLocal<Scope> scope = new ThreadLocal<>();
@@ -81,66 +97,66 @@ public final class AperturePort {
     }
 
     public AperturePort(Host h) throws ReflectiveOperationException {
-        aperture=h.type("v2.k"); professional=h.type("r2.o0"); panel=h.type("Q4.D");
-        manualAdapter=h.type("R4.f"); workspaceType=h.type("U9.s0");
-        firstExposure=h.type("r2.D0"); secondExposure=h.type("r2.F0");
+        aperture=h.type("v2.k"); professional=h.type("r2.o0"); panel=h.type(BuildInfo.AP_PANEL_CHANGE_OWNER);
+        manualAdapter=h.type("R4.f"); workspaceType=h.type(BuildInfo.AP_WORKSPACE);
+        firstExposure=h.type(BuildInfo.AP_EXPOSURE_EI); secondExposure=h.type(BuildInfo.AP_EXPOSURE_EV);
         Class<?> component=h.type("com.android.camera.data.data.c");
-        running=h.method("g2.a","g"); runningMode=h.method("u2.Y","D",int.class);
-        runningRear=h.method("u2.Y","L"); runningIndex=h.field("u2.Y","u");
+        running=h.method("g2.a","g"); runningMode=h.method(BuildInfo.VIDEO_WM_FRONT_OWNER,"D",int.class);
+        runningRear=h.method(BuildInfo.VIDEO_WM_FRONT_OWNER,"L"); runningIndex=h.field(BuildInfo.VIDEO_WM_FRONT_OWNER,"u");
         repository=h.method("g2.a","j"); getComponent=h.method("Xh.b","x",Class.class);
         componentMode=h.field(component,"mCurrentMode");
-        supported=h.field(aperture,"W"); satSupported=h.field(aperture,"Y");
+        supported=h.field(aperture,BuildInfo.AP_SUPPORTED); satSupported=h.field(aperture,BuildInfo.AP_SAT_SUPPORT);
         componentValue=h.method(component,"getComponentValue",int.class);
         componentDefault=h.method(component,"getDefaultValue",int.class);
         componentSet=h.method(component,"setComponentValue",int.class,String.class);
-        componentItems=h.method(aperture,"getItems"); apertureApply=h.method(aperture,"i",int.class,String.class);
-        expandMenu=h.method("p5.W","us",component,h.type("b5.i"),int.class,int.class);
+        componentItems=h.method(aperture,"getItems"); apertureApply=h.method(aperture,BuildInfo.AP_COMPONENT_APPLY_METHOD,int.class,String.class);
+        expandMenu=h.method(BuildInfo.AP_EXPAND_MENU_OWNER,BuildInfo.AP_EXPAND_MENU_METHOD,component,h.type("b5.i"),int.class,int.class);
         itemValue=h.field("com.android.camera.data.data.d","r");
         apertureValid=h.method(aperture,"checkValueValid",int.class,String.class);
-        apertureAuto=h.method(aperture,"b"); apertureDisplay=h.method(aperture,"c",int.class);
+        apertureAuto=h.method(aperture,"b"); apertureDisplay=h.method(aperture,BuildInfo.AP_DISPLAY_METHOD,int.class);
         autoValue=h.field("e2.a","b");
         protocol=h.method("R6.C0","b"); protocolMode=h.method("R6.C0","getModuleIndex");
-        protocolAperture=h.method("R6.C0","dh",int.class,String.class,String.class);
+        protocolAperture=h.method("R6.C0",BuildInfo.AP_PROTOCOL_APPLY_METHOD,int.class,String.class,String.class);
         exclusionProtocol=h.method("R6.o1","b");
         enableClick=h.method("com.android.camera.fragment.a","isEnableClick");
-        currentPreview=h.method("com.android.camera.data.data.F","f");
-        fragmentMode=h.field("com.android.camera.fragment.h","mCurrentMode");
+        currentPreview=h.method(BuildInfo.DIRECTOR_SIMPLE_DISPLAY_OWNER,"f");
+        fragmentMode=h.field(BuildInfo.DIRECTOR_FRAGMENT,"mCurrentMode");
         selectors=h.field(panel,"t"); rootView=h.field(panel,"r"); resetView=h.field(panel,"H");
-        selectorComponent=h.field("Q4.x0","b"); slideView=h.field("Q4.v","i");
+        selectorComponent=h.field(BuildInfo.AP_SELECTOR,"b"); slideView=h.field("Q4.v","i");
         adapterComponent=h.field("Q4.v","j");
         drawAdapter=h.method("com.android.camera.ui.CombineSlideView","getDrawAdapter");
-        selectorConstructor=h.type("Q4.x0").getDeclaredConstructor(View.class,component,Size.class);
+        selectorConstructor=h.type(BuildInfo.AP_SELECTOR).getDeclaredConstructor(View.class,component,Size.class);
         selectorConstructor.setAccessible(true);
         largeScreen=h.method("Pe.b","Y");
-        manualPosition=h.field(manualAdapter,"n"); selectedIndex=h.field("R4.G","g");
-        selectedText=h.field("R4.G","h"); seekbar=h.field("micamx.compat.ui.widget.seekbar.e$a","c");
+        manualPosition=h.field(manualAdapter,"n"); selectedIndex=h.field(BuildInfo.AP_SELECTED_DATA,"g");
+        selectedText=h.field(BuildInfo.AP_SELECTED_DATA,"h"); seekbar=h.field("micamx.compat.ui.widget.seekbar.e$a","c");
         drawText=h.field("lx.a","b"); manualMap=h.method(manualAdapter,"j",String.class);
         manualLabel=h.method(manualAdapter,"t",float.class,boolean.class);
         selectedDrawData=h.method("micamx.compat.ui.widget.seekbar.e","getMSelectDrawData");
         componentSetup=h.method(aperture,"F",int.class);
-        componentInit=h.method(aperture,"N",h.type("com.android.camera.data.data.C"));
+        componentInit=h.method(aperture,"N",h.type(BuildInfo.AP_INIT_ARGUMENT));
         componentSupport=h.method(aperture,"u",int.class);
-        activeAperture=h.method("com.android.camera.data.data.A","k",int.class);
-        compareManual=h.method(aperture,"m",aperture,int.class);compareSat=h.method(aperture,"n",aperture,int.class);
+        activeAperture=h.method(BuildInfo.AP_ACTIVE_OWNER,BuildInfo.AP_ACTIVE_METHOD,int.class);
+        compareManual=h.method(aperture,BuildInfo.AP_MODE_FIRST_METHOD,aperture,int.class);compareSat=h.method(aperture,BuildInfo.AP_MODE_SECOND_METHOD,aperture,int.class);
         componentCheck=h.method(aperture,"checkValueValid",int.class,String.class);
         componentKey=h.method(aperture,"getKey",int.class); professionalKey=h.method(professional,"getKey",int.class);
         componentTitle=h.method(aperture,"getDisplayTitleString"); discreteAperture=h.method(aperture,"I");
         compareModeA=h.type("v2.i").getDeclaredConstructor(int.class);
         compareModeB=h.type("v2.j").getDeclaredConstructor(int.class);
-        discreteAdapter=h.type("R4.v").getDeclaredConstructor(Context.class,component,int.class,h.type("Q4.A0"));
+        discreteAdapter=h.type("R4.v").getDeclaredConstructor(Context.class,component,int.class,h.type(BuildInfo.AP_SLIDE_CALLBACK));
         titleOnlyScopes=new Member[] {discreteAdapter,h.method("R4.v","a",int.class),
             h.method("R4.v","o",int.class,boolean.class),h.method("R4.v","s"),h.method("R4.v","t",float.class),
-            h.method("Q4.v","Bs",boolean.class),h.method("Q4.v","updateView",View.class,Bundle.class)};
-        createSlider=h.method("Q4.v","As",component); sliderClick=h.method("Q4.v","onClick",View.class);
+            h.method("Q4.v",BuildInfo.AP_SLIDER_TITLE_METHOD,boolean.class),h.method("Q4.v","updateView",View.class,Bundle.class)};
+        createSlider=h.method("Q4.v",BuildInfo.AP_CREATE_SLIDER_METHOD,component); sliderClick=h.method("Q4.v","onClick",View.class);
         Class<?>[] changeParameters={component,String.class,String.class,boolean.class,int.class,int.class};
-        panelChange=h.method(panel,"Vh",changeParameters); sliderChange=h.method("Q4.v","Vh",changeParameters);
-        createSelectors=h.method("Q4.G","b",ViewGroup.class);
-        renderRow=h.method("Q4.E","c",ArrayList.class,int.class,int.class,int.class);
-        autoRow=h.method("Q4.E","a",component,int.class); disabled=h.method(aperture,"disableUpdate");
-        panelClickGuard=h.method(panel,"Ms",component);
-        resetParameters=h.method(panel,"Ef",int.class,h.type("U9.S"));
-        resetState=h.method(panel,"Ps"); updateResetState=h.method(panel,"Rs",boolean.class);
-        resetModified=h.method(panel,"Js");
+        panelChange=h.method(panel,BuildInfo.AP_PANEL_CHANGE_METHOD,changeParameters); sliderChange=h.method("Q4.v",BuildInfo.AP_SLIDER_CHANGE_METHOD,changeParameters);
+        createSelectors=h.method(BuildInfo.AP_SELECTOR_ROWS_OWNER,"b",ViewGroup.class);
+        renderRow=h.method(BuildInfo.AP_ROW_RENDERER,"c",ArrayList.class,int.class,int.class,int.class);
+        autoRow=h.method(BuildInfo.AP_ROW_RENDERER,"a",component,int.class); disabled=h.method(aperture,"disableUpdate");
+        panelClickGuard=h.method(panel,BuildInfo.AP_CLICK_GUARD_METHOD,component);
+        resetParameters=h.method(panel,BuildInfo.AP_RESET_PARAMETERS_METHOD,int.class,h.type(BuildInfo.AP_WORKSPACE_ITEM));
+        resetState=h.method(panel,BuildInfo.AP_RESET_STATE_METHOD); updateResetState=h.method(panel,BuildInfo.AP_UPDATE_RESET_METHOD,boolean.class);
+        resetModified=h.method(panel,BuildInfo.AP_MODIFIED_METHOD);
         resetAnimation=h.field("com.airbnb.lottie.LottieAnimationView","h");
         cancelResetAnimation=h.method("com.airbnb.lottie.LottieAnimationView","j");
         animationRunning=h.method("p1.D","l");
@@ -152,19 +168,19 @@ public final class AperturePort {
             h.method(panel,"provideRotateItem",List.class,int.class),h.method(panel,"setClickEnable",boolean.class),
             h.method(panel,"updateView",View.class,Bundle.class)};
         releaseMethods=new Method[] {h.method(panel,"onPause"),h.method(panel,"onStop"),
-            h.method("com.android.camera.fragment.v","onDestroyView")};
+            h.method(BuildInfo.AP_WORKSPACE_FRAGMENT,"onDestroyView")};
         workspaceProvider=h.method("g2.a","e"); workspaceGet=h.method("y2.a","a",Class.class);
         preferences=h.method("g2.a","k"); preferenceInt=h.method("Xh.a","j",String.class,int.class);
         workspaceDirectory=h.method("U9.a","getWorkspaceDir"); workspacePrepare=h.method(workspaceType,"Q");
-        workspaceLoad=h.method(workspaceType,"P",int.class,h.type("com.android.camera.fragment.v"),h.type("io.reactivex.functions.d"));
+        workspaceLoad=h.method(workspaceType,"P",int.class,h.type(BuildInfo.AP_WORKSPACE_FRAGMENT),h.type("io.reactivex.functions.d"));
         workspaceCallback=h.type("Q4.x").getDeclaredConstructor(int.class,Object.class,Object.class);
         workspaceCallback.setAccessible(true);
         workspaceInit=h.method("z3.c","i",int.class);
         workspaceRestore=h.method("z3.b","M",int.class,h.type("z3.c"),boolean.class);
-        workspaceComponents=h.field("U9.S","q");
+        workspaceComponents=h.field(BuildInfo.AP_WORKSPACE_ITEM,"q");
         componentTag=h.field(component,"TAG");
-        managerUpdate=h.method("U1.b","U8"); managerApply=h.method("U1.b","Rp",float.class);
-        managerMode=h.field("U1.b","b"); managerComponent=h.field("U1.b","e"); managerValue=h.field("U1.b","c");
+        managerUpdate=h.method(BuildInfo.AP_MANAGER_UPDATE_OWNER,BuildInfo.AP_MANAGER_APPLY_METHOD); managerApply=h.method(BuildInfo.AP_MANAGER_UPDATE_OWNER,BuildInfo.AP_MANAGER_UPDATE_METHOD,float.class);
+        managerMode=h.field(BuildInfo.AP_MANAGER_UPDATE_OWNER,"b"); managerComponent=h.field(BuildInfo.AP_MANAGER_UPDATE_OWNER,"e"); managerValue=h.field(BuildInfo.AP_MANAGER_UPDATE_OWNER,"c");
         activeKind=h.field(aperture,"r"); zoom=h.field(aperture,"g");
         apertureSupportsValue=h.method(aperture,"L",float.class);
         renderer=new RowRenderer(h,aperture,professional);
@@ -172,6 +188,7 @@ public final class AperturePort {
     }
 
     public void install() {
+        installed=this;
         aiProfessional.install();
         ObservedHook setupAlias=new StrictHook() {
             @Override protected void before(MethodHookParam p) {
@@ -261,7 +278,7 @@ public final class AperturePort {
         HookDiagnostics.hookMethod(componentTitle,new StrictHook() {
             @Override protected void before(MethodHookParam p) throws Throwable {
                 Scope current=scope.get();
-                if (current!=null && current.title && isAi(p.thisObject,mode())) p.setResult(0x7f140d73);
+                if (current!=null && current.title && isAi(p.thisObject,mode())) p.setResult(Integer.parseInt(BuildInfo.AP_TITLE));
             }
         });
         HookDiagnostics.hookMethod(discreteAperture,new StrictHook() {
@@ -291,12 +308,12 @@ public final class AperturePort {
                 // Stock c consumes getDefaultValueDisplayString as a resource
                 // before an after-hook can repair a disabled base-aperture row.
                 if (renderer.bind((ArrayList<?>)p.args[0],(Integer)p.args[1],
-                        (Integer)p.args[2],(Integer)p.args[3],mode())) p.setResult(null);
+                        (Integer)p.args[2],(Integer)p.args[3],mode(),aiFixedValue)) p.setResult(null);
             }
         });
         HookDiagnostics.hookMethod(findPanelClickGuard(),new StrictHook() {
             @Override protected void before(MethodHookParam p) throws Throwable {
-                if (isAi(p.args[0],fragmentMode.getInt(p.thisObject)) && (Boolean)disabled.invoke(p.args[0]))
+                if (isAi(p.args[0],fragmentMode.getInt(p.thisObject)) && (aiFixedValue!=null || (Boolean)disabled.invoke(p.args[0])))
                     p.setResult(false);
             }
         });
@@ -342,6 +359,10 @@ public final class AperturePort {
                 scope.set(new Scope(false,false,previous!=null && previous.programmatic));
                 try {
                     Object component=p.args[0]; int mode=(Integer)p.args[4];
+                    if (aiFixedValue!=null && isAi(component,mode)) {
+                        p.setResult(null);
+                        return;
+                    }
                     if (slider && previous!=null && previous.programmatic && aperture.isInstance(component)) {
                         Object adapter=drawAdapter.invoke(slideView.get(p.thisObject));
                         if (manualAdapter.isInstance(adapter)) syncProgrammatic(adapter,(String)p.args[2]);
@@ -405,10 +426,10 @@ public final class AperturePort {
                 || ((List<?>)componentItems.invoke(component)).isEmpty()) return;
         for (Object selector:result) if (aperture.isInstance(selectorComponent.get(selector))) return;
         Context context=root.getContext();
-        int width=context.getResources().getDimensionPixelSize(0x7f070767);
+        int width=context.getResources().getDimensionPixelSize(Integer.parseInt(BuildInfo.AP_ROW_WIDTH));
         int height=context.getResources().getDimensionPixelSize((Boolean)largeScreen.invoke(null)
-                ? 0x7f070907 : 0x7f07076c);
-        View view=LayoutInflater.from(context).inflate(0x7f0e015f,root,false);
+                ? Integer.parseInt(BuildInfo.AP_ROW_TALL) : Integer.parseInt(BuildInfo.AP_ROW_HEIGHT));
+        View view=LayoutInflater.from(context).inflate(Integer.parseInt(BuildInfo.AP_ROW_LAYOUT),root,false);
         view.setId(View.generateViewId()); view.setTag(component);
         Object selector=selectorConstructor.newInstance(view,component,new Size(width,height));
         // The accepted helper inserts after the original aperture slot, before ET/ISO/WB.

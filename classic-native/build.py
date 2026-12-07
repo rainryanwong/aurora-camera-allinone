@@ -29,7 +29,8 @@ def cxx(out, *files, extras=(), shared=False):
     flags = ["-shared", "-fPIC", "-fvisibility=hidden", "-Wl,-z,relro,-z,now"] if shared else [
         "-fPIE", "-pie", "-static-libstdc++"]
     run(NDK/"clang++.exe", "--target=aarch64-linux-android29", "-std=c++17", "-O2",
-        "-ffp-contract=off", "-Wall", "-Wextra", "-Werror", *flags, *files, *extras, "-o", out)
+        "-ffp-contract=off", "-Wall", "-Wextra", "-Werror", "-Wl,--strip-debug",
+        *flags, *files, *extras, "-o", out)
 
 def native():
     NATIVE.mkdir(parents=True, exist_ok=True)

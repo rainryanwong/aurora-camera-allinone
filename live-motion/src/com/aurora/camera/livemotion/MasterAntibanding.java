@@ -29,7 +29,7 @@ final class MasterAntibanding {
         this.master = master;
         this.type = type;
         preferences = context.getSharedPreferences("aurora_livemotion", Context.MODE_PRIVATE);
-        update = loader.loadClass("com.android.camera.module.u")
+        update = master.getMethod("onPreviewMetaDataUpdate", android.hardware.camera2.CaptureResult.class).getDeclaringClass()
                 .getDeclaredMethod("updateAntiBanding", String.class);
         Class<?> lab = loader.loadClass("com.android.camera.fragment.settings.CameraAdvancePreferenceFragment");
         Class<?> preference = loader.loadClass("androidx.preference.Preference");
@@ -94,6 +94,6 @@ final class MasterAntibanding {
                 default: throw new IllegalStateException(method.toString());
             }
         }));
-        add.invoke(parent, row);
+        add.invoke(parent == null ? root : parent, row);
     }
 }

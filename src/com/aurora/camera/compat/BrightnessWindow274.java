@@ -17,10 +17,10 @@ final class BrightnessWindow274 {
     private float previous,fixed;
     BrightnessWindow274(Host host){this.host=host;}
     void activity(Activity value){activity=new WeakReference<>(value);}
-    void pin(float brightness){
-        if(pinned!=null)return;
+    boolean pin(float brightness){
+        if(pinned!=null)return true;
         Activity owner=activity.get();
-        if(owner==null||!owner.hasWindowFocus())throw new IllegalStateException("Camera window is not focused");
+        if(owner==null||!owner.hasWindowFocus())return false;
         Window window=owner.getWindow();
         WindowManager.LayoutParams attributes=window.getAttributes();
         previous=attributes.screenBrightness;fixed=brightness;
@@ -28,6 +28,7 @@ final class BrightnessWindow274 {
         pinned=window;
         attributes.screenBrightness=fixed;
         window.setAttributes(attributes);
+        return true;
     }
     void attributes(Window window,WindowManager.LayoutParams attributes){
         if(window==pinned&&attributes.screenBrightness!=fixed){previous=attributes.screenBrightness;attributes.screenBrightness=fixed;}
@@ -35,9 +36,10 @@ final class BrightnessWindow274 {
     void release(){
         Window window=pinned;if(window==null)return;
         pinned=null;
-        WindowManager.LayoutParams attributes=window.getAttributes();attributes.screenBrightness=previous;
-        window.setAttributes(attributes);
-        rate(false);
+        try{
+            WindowManager.LayoutParams attributes=window.getAttributes();attributes.screenBrightness=previous;
+            window.setAttributes(attributes);
+        }finally{rate(false);}
     }
     private void rate(boolean immediate){
         IBinder service=(IBinder)callStaticMethod(new Options229(host).type("Vp.d"),"a","display");

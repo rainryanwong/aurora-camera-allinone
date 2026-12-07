@@ -7,6 +7,7 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import com.aurora.camera.compat.BuildInfo;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.StrictHook;
 import de.robv.android.xposed.XposedHelpers;
@@ -23,14 +24,14 @@ public final class StreetStyle221 {
     private final Class<?> styleType;
     private final Field topMode,fragmentMode,componentMode,cv,button,label;
     public StreetStyle221(Host h)throws ReflectiveOperationException {
-        click=h.method("X9.i0","X9",View.class);topMode=h.field("X9.i0","k");
-        styleType=h.type("r2.m");next=h.method(styleType,"m",int.class);value=h.method(styleType,"getComponentValue",int.class);
+        click=h.method(BuildInfo.STYLE_CLICK_OWNER,BuildInfo.STYLE_CLICK_METHOD,View.class);topMode=h.field(BuildInfo.STYLE_CLICK_OWNER,"k");
+        styleType=h.type("r2.m");next=h.method(styleType,BuildInfo.STYLE_NEXT_METHOD,int.class);value=h.method(styleType,"getComponentValue",int.class);
         closed=h.method(styleType,"s",int.class);reopen=h.method(styleType,"v",int.class,boolean.class);
-        clearMutex=h.method("com.android.camera.data.data.F","a",int.class);clearStyle=h.method("com.android.camera.data.data.n","X0");
-        config=h.method("R6.D","a");apply=h.method("R6.D","qd",String.class);refreshTop=h.method("X9.i0","X0",int[].class);
-        repo=h.method("g2.a","a");get=h.method("Xh.b","x",Class.class);icon=h.method(styleType,"o");
-        fragmentMode=h.field("com.android.camera.fragment.h","mCurrentMode");componentMode=h.field("com.android.camera.data.data.c","mCurrentMode");
-        cv=h.field("q4.h","t");button=h.field("q4.u","T");label=h.field("q4.u","U");
+        clearMutex=h.method(BuildInfo.STYLE_MUTEX_OWNER,BuildInfo.STYLE_MUTEX_METHOD,int.class);clearStyle=h.method(BuildInfo.STYLE_CLEAR_OWNER,BuildInfo.STYLE_CLEAR_METHOD);
+        config=h.method("R6.D","a");apply=h.method(BuildInfo.STYLE_APPLY_OWNER,BuildInfo.STYLE_APPLY_METHOD,String.class);refreshTop=h.method(BuildInfo.STYLE_REFRESH_OWNER,BuildInfo.STYLE_REFRESH_METHOD,int[].class);
+        repo=h.method("g2.a","a");get=h.method("Xh.b","x",Class.class);icon=h.method(styleType,BuildInfo.NS_ICON_METHOD);
+        fragmentMode=h.field(BuildInfo.WS_FRAGMENT,"mCurrentMode");componentMode=h.field("com.android.camera.data.data.c","mCurrentMode");
+        cv=h.field(BuildInfo.ST_BASE,"t");button=h.field(BuildInfo.ST_PANEL,BuildInfo.ST_CV);label=h.field(BuildInfo.ST_PANEL,BuildInfo.ST_TITLE);
     }
     public void install(){
         HookDiagnostics.hookMethod(click,new StrictHook(){@Override protected void before(MethodHookParam p)throws Throwable{
@@ -51,7 +52,7 @@ public final class StreetStyle221 {
         }});
     }
     public void update(Object fragment)throws ReflectiveOperationException {
-        if(fragmentMode.getInt(fragment)!=229)return;
+        if(!button.getDeclaringClass().isInstance(fragment)||fragmentMode.getInt(fragment)!=229)return;
         LinearLayout root=(LinearLayout)button.get(fragment);TextView text=(TextView)label.get(fragment);
         if(root==null||text==null)return;
         Object style=cv.get(fragment);String selected=(String)value.invoke(style,229);
@@ -63,7 +64,7 @@ public final class StreetStyle221 {
             root.setContentDescription("摄影风格 原色");
         }else{
             if(natural!=null)natural.setVisibility(View.GONE);if(brand!=null)brand.setVisibility(View.VISIBLE);text.setVisibility(View.VISIBLE);
-            text.setText("0".equals(selected)?0x7f1406ce:0x7f1406cd);
+            text.setText("0".equals(selected)?Integer.parseInt(BuildInfo.ST_ZERO_LABEL):Integer.parseInt(BuildInfo.ST_ONE_LABEL));
             root.setContentDescription("摄影风格 "+text.getText());
         }
     }

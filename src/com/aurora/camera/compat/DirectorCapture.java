@@ -18,8 +18,7 @@ final class DirectorCapture {
     private static final String SWITCHED = "director.lens.switched";
     private static final String RECORDING_TAP = "director.lens.recording-tap";
     private static final String[] LENSES = {"ultra", "wide", "tele", "Standalone"};
-    private static final int[] LENS_LABELS = {0x7f14100c, 0x7f14100e, 0x7f141009, 0x7f141008};
-    private static final String FRAGMENT = "com.android.camera.fragment.h";
+    private static final String FRAGMENT = BuildInfo.DIRECTOR_FRAGMENT;
     private static final String ZOOM_VIEW = "com.android.camera.ui.zoom.ZoomRatioToggleView";
     private static final String COMPONENT = "com.android.camera.data.data.c";
 
@@ -38,32 +37,38 @@ final class DirectorCapture {
     }
 
     private static Runnable prepareLenses(Host host) throws ReflectiveOperationException {
-        Class<?> lensComponent = host.type("r2.C0");
-        Method lensModel = host.method(lensComponent, "q", int.class);
+        int[] lensLabels = {
+                host.field("Rh.e", "pref_camera_zoom_mode_entry_ultra_abbr").getInt(null),
+                host.field("Rh.e", "pref_camera_zoom_mode_entry_wide_abbr").getInt(null),
+                host.field("Rh.e", "pref_camera_zoom_mode_entry_tele_abbr").getInt(null),
+                host.field("Rh.e", "pref_camera_zoom_mode_entry_tele_5X_abbr").getInt(null)
+        };
+        Class<?> lensComponent = host.type(BuildInfo.DIRECTOR_LENS_MODEL_OWNER);
+        Method lensModel = host.method(lensComponent, BuildInfo.DIRECTOR_LENS_MODEL_METHOD, int.class);
         Method modelEntries = host.method(lensModel.getReturnType(), "a");
-        Constructor<?> lensEntry = host.type("r2.C0$a").getDeclaredConstructor();
+        Constructor<?> lensEntry = host.type(BuildInfo.DIRECTOR_LENS_MODEL_OWNER + "$a").getDeclaredConstructor();
         lensEntry.setAccessible(true);
         Field lensName = host.field(lensEntry.getDeclaringClass(), "a");
         Field lensLabel = host.field(lensEntry.getDeclaringClass(), "b");
         Field lensId = host.field(lensEntry.getDeclaringClass(), "c");
-        Method cameras = host.method("v6.f", "R");
+        Method cameras = host.method(BuildInfo.DIRECTOR_CAMERAS_OWNER, BuildInfo.DIRECTOR_CAMERAS_METHOD);
         Method[] cameraIds = {
-                host.method("v6.f", "j"), host.method("v6.f", "e"),
-                host.method("v6.f", "q"), host.method("v6.f", "K")
+                host.method(BuildInfo.DIRECTOR_CAMERAS_OWNER, "j"), host.method(BuildInfo.DIRECTOR_CAMERAS_OWNER, "e"),
+                host.method(BuildInfo.DIRECTOR_CAMERAS_OWNER, "q"), host.method(BuildInfo.DIRECTOR_CAMERAS_OWNER, "K")
         };
         Method usableVideoCamera = host.method("r2.h0", "G", int.class);
         Method ultraRatio = host.method("Kr.i", "j");
         Method teleRatio = host.method("Kr.i", "h");
         Method standaloneRatio = host.method("Kr.i", "i");
         Class<?> directorZoom = host.type("j9.e");
-        Method initialZoom = host.method("j9.K", "b2", int.class);
-        Field zoomModule = host.field("i9.e", "b");
-        Method actualId = host.method("com.android.camera.module.u", "getActualCameraId");
-        Method zoomRatios = host.method("com.android.camera.data.data.i", "S", int.class);
-        Method zoomClick = host.method("H4.p0", "Ds", int.class, int.class);
-        Method canClick = host.method("H4.p0", "I0");
-        Method refreshZoom = host.method("H4.p0", "Us", int.class, boolean.class);
-        Field zoomView = host.field("H4.p0", "j");
+        Method initialZoom = host.method(BuildInfo.DIRECTOR_INITIAL_ZOOM_OWNER, BuildInfo.DIRECTOR_INITIAL_ZOOM_METHOD, int.class);
+        Field zoomModule = host.field(BuildInfo.DIRECTOR_ZOOM_BASE, "b");
+        Method actualId = host.method(BuildInfo.DIRECTOR_CAMERA_MODULE, "getActualCameraId");
+        Method zoomRatios = host.method(BuildInfo.DIRECTOR_LENS_RATIOS_OWNER, BuildInfo.DIRECTOR_LENS_RATIOS_METHOD, int.class);
+        Method zoomClick = host.method(BuildInfo.DIRECTOR_LENS_CLICK_OWNER, BuildInfo.DIRECTOR_LENS_CLICK_METHOD, int.class, int.class);
+        Method canClick = host.method(BuildInfo.DIRECTOR_CAN_CLICK_OWNER, BuildInfo.DIRECTOR_CAN_CLICK_METHOD);
+        Method refreshZoom = host.method(BuildInfo.DIRECTOR_REFRESH_ZOOM_OWNER, BuildInfo.DIRECTOR_REFRESH_ZOOM_METHOD, int.class, boolean.class);
+        Field zoomView = host.field(BuildInfo.DIRECTOR_SHOW_ZOOM_OWNER, "j");
         Field fragmentMode = host.field(FRAGMENT, "mCurrentMode");
         Method module = host.method(FRAGMENT, "getBaseModule");
         Method zoomAtIndex = host.method(ZOOM_VIEW, "m", int.class, int.class,
@@ -77,7 +82,7 @@ final class DirectorCapture {
         Method prepareRecording = host.method("com.android.camera.module.VideoBase", "isPrepareRecording");
         Method stoppingRecording = host.method("com.android.camera.module.VideoBase", "isRecorderStopping");
         Method manualProtocol = host.method("R6.C0", "b");
-        Method switchLens = host.method("R6.C0", "G6", lensComponent, int.class, boolean.class);
+        Method switchLens = host.method(BuildInfo.DIRECTOR_SWITCH_LENS_OWNER, BuildInfo.DIRECTOR_SWITCH_LENS_METHOD, lensComponent, int.class, boolean.class);
 
         return () -> {
             HookDiagnostics.hookMethod(lensModel, new StrictHook() {
@@ -98,7 +103,7 @@ final class DirectorCapture {
                         if (id < 0 || !(boolean) usableVideoCamera.invoke(null, id)) continue;
                         entry = lensEntry.newInstance();
                         lensName.set(entry, role);
-                        lensLabel.setInt(entry, LENS_LABELS[index]);
+                        lensLabel.setInt(entry, lensLabels[index]);
                         lensId.setInt(entry, id);
                         ordered.put(role, entry);
                         param.setObjectExtra(EXTENDED, true);

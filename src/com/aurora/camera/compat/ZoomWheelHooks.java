@@ -11,8 +11,8 @@ import java.util.List;
 public final class ZoomWheelHooks {
     private ZoomWheelHooks(){}
     public static HookPlan resolve(Host h)throws ReflectiveOperationException {
-        Method prepare=h.method("J9.w","U");
-        Field mode=h.field("J9.w","W0"),stops=h.field("J9.w","T0");
+        Method prepare=h.method(BuildInfo.ZOOM_WHEEL_OWNER,BuildInfo.ZOOM_WHEEL_METHOD);
+        Field mode=h.field(BuildInfo.ZOOM_WHEEL_OWNER,"W0"),stops=h.field(BuildInfo.ZOOM_WHEEL_OWNER,"T0");
         return new HookPlan(){
             public String id(){return "photo-zoom-wheel-20x";}
             public void install(){

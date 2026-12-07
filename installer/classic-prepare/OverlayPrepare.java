@@ -111,7 +111,10 @@ public final class OverlayPrepare {
             JSONObject document = new JSONObject(new String(Files.readAllBytes(Paths.get(source)), StandardCharsets.UTF_8));
             JSONArray nodes = document.getJSONObject("NodesList").getJSONArray("Node");
             JSONArray links = document.getJSONObject("PortLinkages").getJSONArray("Link");
-            if (!insertStyle(nodes, links, "M3Grain", "WatermarkInstance0")) {
+            boolean night = "capture-rearsupernightsnapshot.json".equals(name);
+            boolean manual = "capture-manualsnapshot.json".equals(name);
+            String from = night || manual ? "FilterInstance0" : "M3Grain";
+            if (!insertStyle(nodes, links, from, night)) {
                 System.err.println(source + " has a different Leica JPEG route");
                 return false;
             }
@@ -143,15 +146,15 @@ public final class OverlayPrepare {
         yuv.put("NodeName", "com.xiaomi.plugin.auroratelelegacy");
     }
 
-    private static boolean insertStyle(JSONArray nodes, JSONArray links, String from, String to) throws Exception {
+    private static boolean insertStyle(JSONArray nodes, JSONArray links, String from, boolean night) throws Exception {
         for (int i = 0; i < links.length(); i++) {
             JSONObject link = links.getJSONObject(i);
             JSONObject input = link.getJSONObject("SrcPort");
             JSONObject output = link.getJSONObject("DstPort");
             if (!from.equals(input.getString("NodeInstance")) || input.getInt("PortId") != 0 ||
-                !to.equals(output.getString("NodeInstance")) || output.getInt("PortId") != 0) continue;
-            String tap = "AuroraClassicNative";
-            nodes.put(new JSONObject().put("NodeName", "com.xiaomi.plugin.auroraclassicnative")
+                !"WatermarkInstance0".equals(output.getString("NodeInstance")) || output.getInt("PortId") != 0) continue;
+            String tap = night ? "AuroraClassicNight" : "AuroraClassicNative";
+            nodes.put(new JSONObject().put("NodeName", night ? "com.xiaomi.plugin.auroraclassicnight" : "com.xiaomi.plugin.auroraclassicnative")
                                       .put("NodeInstance", tap));
             JSONObject port = new JSONObject().put("NodeInstance", tap).put("PortId", 0)
                 .put("PortFormat", "YUV420_NV12").put("BufferType", "Gralloc");
@@ -171,6 +174,8 @@ public final class OverlayPrepare {
         boolean sat = graph(session, args[5], "capture-satsnapshot.json");
         boolean leica = graph(session, args[6], "capture-leicasnapshot.json");
         if (!sat && !leica) throw new IOException("Leica JPEG route unavailable");
+        graph(session, args[7], "capture-rearsupernightsnapshot.json");
+        graph(session, args[8], "capture-manualsnapshot.json");
     }
 }
 

@@ -23,10 +23,11 @@ public final class Options229 {
     public Object addAction(Object fragment,String key,String title,String summary,String after,Runnable action){
         Object root=XposedHelpers.getObjectField(fragment,"mPreferenceGroup");Object old=XposedHelpers.callMethod(root,"k0",key);if(old!=null)return old;
         Object target=after==null?root:parent(root,after);
-        if(target==null)throw new IllegalStateException("Required preference anchor missing: "+after);
+        boolean hasAnchor=after!=null&&target!=null;
+        if(target==null)target=root;
         Context context=(Context)XposedHelpers.callMethod(fragment,"requireContext");Object row=XposedHelpers.newInstance(type("miuix.preference.TextPreference"),context,null);
         XposedHelpers.callMethod(row,"a0",key);XposedHelpers.callMethod(row,"e0",title);XposedHelpers.callMethod(row,"c0",summary);XposedHelpers.setBooleanField(row,"t",false);
-        if(after!=null){Object anchor=XposedHelpers.callMethod(target,"k0",after);XposedHelpers.setIntField(row,"g",(Integer)XposedHelpers.getObjectField(anchor,"g")+1);}
+        if(hasAnchor){Object anchor=XposedHelpers.callMethod(target,"k0",after);XposedHelpers.setIntField(row,"g",(Integer)XposedHelpers.getObjectField(anchor,"g")+1);}
         Class<?> listener=type("androidx.preference.Preference$d");XposedHelpers.setObjectField(row,"f",Proxy.newProxyInstance(host.loader,new Class<?>[]{listener},(proxy,method,args)->{
             if(method.getDeclaringClass()==Object.class)return objectMethod(proxy,method.getName(),args);
             if(!"onPreferenceClick".equals(method.getName()))throw new IllegalStateException(method.toString());action.run();return true;
@@ -49,10 +50,11 @@ public final class Options229 {
             return prefs().edit().putBoolean(key,value).commit();
         }));
         Object parent=after==null?root:parent(root,after);
-        if(parent==null)throw new IllegalStateException("Required preference anchor missing: "+after);
-        if(after==null)XposedHelpers.callMethod(parent,"j0",row);
+        boolean hasAnchor=after!=null&&parent!=null;
+        if(parent==null)parent=root;
+        if(!hasAnchor)XposedHelpers.callMethod(parent,"j0",row);
         else{
-            ArrayList<?> children=new ArrayList<>((ArrayList<?>)XposedHelpers.getObjectField(parent,"g0"));
+            ArrayList<?> children=children(type("androidx.preference.PreferenceGroup"),parent);
             for(Object child:children)XposedHelpers.callMethod(parent,"n0",child);
             int order=0;for(Object child:children){
                 XposedHelpers.setIntField(child,"g",order++);XposedHelpers.callMethod(parent,"j0",child);
@@ -61,9 +63,16 @@ public final class Options229 {
         }
         return row;
     }
+    public static ArrayList<?> children(Class<?> groupType,Object group){
+        try {
+            return new ArrayList<>((ArrayList<?>)FilterContract.fieldOfType(groupType,ArrayList.class).get(group));
+        } catch(ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot read preference group children",e);
+        }
+    }
     private Object parent(Object group,String key){
-        // Stock 1770: g0 is the child list; f0 is the group's Handler.
-        for(Object row:new ArrayList<>((ArrayList<?>)XposedHelpers.getObjectField(group,"g0"))){
+
+        for(Object row:children(type("androidx.preference.PreferenceGroup"),group)){
             if(key.equals(XposedHelpers.getObjectField(row,"m")))return group;
             if(type("androidx.preference.PreferenceGroup").isInstance(row)){Object found=parent(row,key);if(found!=null)return found;}
         }

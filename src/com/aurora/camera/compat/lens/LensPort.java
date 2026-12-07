@@ -4,20 +4,20 @@ import com.aurora.camera.diagnostics.HookDiagnostics;
 import com.aurora.camera.diagnostics.ObservedHook;
 
 import com.aurora.camera.compat.Host;
+import com.aurora.camera.compat.BuildInfo;
+import com.aurora.camera.compat.ProfessionalLensMenu;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 import java.lang.ref.WeakReference;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 
-/** Exact 1770 declarations and the accepted physical-role call chain. */
+/** Physical camera roles and their stock professional and high-pixel consumers. */
 public final class LensPort implements PhysicalLensRoute.Camera {
     private final Class<?> rolesType, zoomType, professionalZoom, professionalLens;
     private final Method roles, roleK, roleQ, roleE, roleJ, roleM, roleN, roleInitialized, roleAux;
@@ -35,10 +35,8 @@ public final class LensPort implements PhysicalLensRoute.Camera {
     private final Method videoPhysicalCamera, eightKSelected, supportsEightK, isRecording;
     private final Field zoomModule;
     private final Method inheritedZoom, specialCapture, specialTest, videoGuard;
-    private final Constructor<?> specialMapper;
-    private final Method lensMap, validLens, running, front, zoomStops;
-    private final Field lensEntries, entryToken, entryId, entryLabel, standaloneLabel;
-    private final Constructor<?> entryConstructor;
+    private final Method validLens, running, front, zoomStops;
+    private final ProfessionalLensMenu professionalMenu;
     private final Method cameraSegments, segmentsNative, highPixel, cameraProtocols, registerProtocols;
     private final Field gripStops;
     private final Class<?>[] baseProtocols;
@@ -59,69 +57,64 @@ public final class LensPort implements PhysicalLensRoute.Camera {
     }
 
     public LensPort(Host h) throws ReflectiveOperationException {
-        rolesType=h.type("v6.f"); zoomType=h.type("i9.e"); professionalZoom=h.type("j9.w");
-        professionalLens=h.type("r2.C0");
+        rolesType=h.type(BuildInfo.DIRECTOR_CAMERAS_OWNER); zoomType=h.type(BuildInfo.PRO_SWITCH_OWNER); professionalZoom=h.type("j9.w");
+        professionalLens=h.type(BuildInfo.PRO_LENS_OWNER);
         roles=h.method(rolesType,"R"); roleK=h.method(rolesType,"K");
         roleQ=h.method(rolesType,"q"); roleE=h.method(rolesType,"e"); roleJ=h.method(rolesType,"j");
         roleM=h.method(rolesType,"M",int.class); roleN=h.method("v6.b","N");
         roleInitialized=h.method(rolesType,"isInitialized"); roleAux=h.method(rolesType,"k");
         roleProvider=h.field(rolesType,"a");
         teleZoom=h.method("Kr.i","h"); standaloneZoom=h.method("Kr.i","i");
-        photoTarget=h.method("com.android.camera.data.data.n","m0",int.class);
-        selectedZoom=h.method("com.android.camera.data.data.i","O",int.class);
-        moduleManager=h.method("com.android.camera.module.a0","getCameraManager");
-        moduleMode=h.method("com.android.camera.module.a0","getModuleIndex");
+        photoTarget=h.method(BuildInfo.PRO_RESET_CROP_OWNER,"m0",int.class);
+        selectedZoom=h.method(BuildInfo.LENS_ROUTE_SELECTED_OWNER,BuildInfo.LENS_ROUTE_SELECTED_METHOD,int.class);
+        moduleManager=h.method(BuildInfo.PRO_MODULE,"getCameraManager");
+        moduleMode=h.method(BuildInfo.PRO_MODULE,"getModuleIndex");
         Class<?> manager=moduleManager.getReturnType();
         managerRear=h.method(manager,"n0"); managerActual=h.method(manager,"getActualCameraId");
-        managerCaps=h.method(manager,"T"); capabilitiesId=h.field(managerCaps.getReturnType(),"a");
-        reopen=h.method(zoomType,"w9",h.type("com.android.camera.module.a0"),boolean.class);
-        crop=h.method("com.android.camera.data.data.i","n1",int.class,boolean.class);
-        selectedToken=h.method("com.android.camera.data.data.n","h",int.class);
-        clearCrop=h.method("com.android.camera.data.data.n","S0",int.class);
+        managerCaps=h.method(manager,BuildInfo.LENS_ROUTE_CAPABILITIES_METHOD); capabilitiesId=h.field(managerCaps.getReturnType(),"a");
+        reopen=h.method(zoomType,BuildInfo.PRO_REOPEN_METHOD,h.type(BuildInfo.PRO_MODULE),boolean.class);
+        crop=h.method(BuildInfo.PRO_CROP_OWNER,BuildInfo.PRO_CROP_METHOD,int.class,boolean.class);
+        selectedToken=h.method(BuildInfo.PRO_RESET_CROP_OWNER,"h",int.class);
+        clearCrop=h.method(BuildInfo.PRO_RESET_CROP_OWNER,BuildInfo.PRO_RESET_CROP_METHOD,int.class);
         roleUltra=h.method(rolesType,"f0",int.class); roleWide=h.method(rolesType,"c0",int.class);
         roleTele=h.method(rolesType,"Z",int.class); supportsCrop=h.method("l9.h","T0",h.type("l9.g"));
         featureProvider=h.method("Pe.b","D"); featureInit=h.method("Pe.b","M1");
         featureConfig=h.field("Pe.b","e"); ultraSupport=h.method(featureConfig.getType(),"X3");
         repository=h.method("g2.a","a"); component=h.method("Xh.b","x",Class.class);
         setValue=h.method("com.android.camera.data.data.c","setComponentValue",int.class,String.class);
-        B2resolve=h.method("B2.c","c",int.class,int.class,boolean.class);
-        moduleAux=h.method("com.android.camera.module.c0","i");
-        auxSetting=h.method("com.android.camera.data.data.x","S");
-        auxO=h.method("com.android.camera.data.data.s","o"); auxN=h.method("com.android.camera.data.data.s","n");
-        auxFeature=h.method("Pe.b","T1"); dataF=h.method("g2.a","f"); dummy=h.method("v2.F0","G");
+        B2resolve=h.method(BuildInfo.LENS_ROUTE_OPEN_OWNER,BuildInfo.LENS_ROUTE_OPEN_METHOD,int.class,int.class,boolean.class);
+        moduleAux=h.method(BuildInfo.LENS_ROUTE_MODULE_AUX_OWNER,BuildInfo.LENS_ROUTE_MODULE_AUX_METHOD);
+        auxSetting=h.method(BuildInfo.LENS_ROUTE_CROP_TOKEN_OWNER,"S");
+        auxO=h.method(BuildInfo.LENS_ROUTE_AUX_MODE_OWNER,BuildInfo.LENS_ROUTE_AUX_MODE_METHOD); auxN=h.method(BuildInfo.LENS_ROUTE_AUX_MODE_OWNER,"n");
+        auxFeature=h.method("Pe.b","T1"); dataF=h.method("g2.a","f"); dummy=h.method(BuildInfo.LENS_ROUTE_RUNNING_SPECIAL_OWNER,"G");
         dataC=h.method("g2.a","c"); tripartite=h.method(dataC.getReturnType(),"R");
         lightTripartite=h.method("l9.h","d3",h.type("l9.g"));
         normalizeCamera=h.method("B2.c","a",int.class,int.class,int.class);
         transientData=h.method("g2.a","d"); recordCamera=h.method("t2.j","G",int.class);
-        highPixelRoute=h.method("Pe.b","x1"); satG=h.method("l9.s0","g"); satF=h.method("l9.s0","f");
-        satE=h.method("l9.s0","e"); satH=h.method("l9.s0","h");
-        Class<?> module=h.type("com.android.camera.module.a0");
-        videoPhysicalCamera=h.method("B2.c","m",int.class,int.class,boolean.class);
-        eightKSelected=h.method("com.android.camera.data.data.n","t0",int.class);
-        supportsEightK=h.method("l9.s0","i",int.class);
+        highPixelRoute=h.method("Pe.b","x1"); satG=h.method(BuildInfo.LENS_ROUTE_EIGHT_K_OWNER,"g"); satF=h.method(BuildInfo.LENS_ROUTE_EIGHT_K_OWNER,"f");
+        satE=h.method(BuildInfo.LENS_ROUTE_EIGHT_K_OWNER,"e"); satH=h.method(BuildInfo.LENS_ROUTE_EIGHT_K_OWNER,"h");
+        Class<?> module=h.type(BuildInfo.PRO_MODULE);
+        videoPhysicalCamera=h.method(BuildInfo.LENS_ROUTE_VIDEO_ID_OWNER,BuildInfo.LENS_ROUTE_VIDEO_ID_METHOD,int.class,int.class,boolean.class);
+        eightKSelected=h.method(BuildInfo.PRO_RESET_CROP_OWNER,"t0",int.class);
+        supportsEightK=h.method(BuildInfo.LENS_ROUTE_EIGHT_K_OWNER,BuildInfo.LENS_ROUTE_EIGHT_K_METHOD,int.class);
         isRecording=h.method(module,"isRecording");
-        professionalSwitch=h.method(zoomType,"J9",float.class,float.class,int.class,int.class,module);
-        baseSwitch=h.method(zoomType,"K7",float.class,float.class,module);
-        childSwitch=h.method("j9.z","K7",float.class,float.class,module);
-        baseBounds=h.method(zoomType,"V0"); childBounds=h.method("j9.z","V0");
-        zoomModule=h.field(zoomType,"b"); inheritedZoom=h.method("j9.r","L8",int.class,float.class,float.class);
-        specialCapture=h.method("W6.c","a"); specialMapper=h.type("G6.g").getDeclaredConstructor(int.class);
-        specialMapper.setAccessible(true); specialTest=h.method("java.util.Optional","map",java.util.function.Function.class);
-        videoGuard=h.method("V6.b","j");
-        lensMap=h.method(professionalLens,"q",int.class);
+        professionalSwitch=h.method(zoomType,BuildInfo.PRO_SWITCH_METHOD,float.class,float.class,int.class,int.class,module);
+        baseSwitch=h.method(zoomType,BuildInfo.LENS_ROUTE_BASE_SWITCH_METHOD,float.class,float.class,module);
+        childSwitch=h.method(BuildInfo.LENS_ROUTE_PORTRAIT_SWITCH_OWNER,BuildInfo.LENS_ROUTE_PORTRAIT_SWITCH_METHOD,float.class,float.class,module);
+        baseBounds=h.method(zoomType,BuildInfo.LENS_ROUTE_BOUNDS_METHOD); childBounds=h.method(BuildInfo.LENS_ROUTE_PORTRAIT_SWITCH_OWNER,BuildInfo.LENS_ROUTE_BOUNDS_METHOD);
+        zoomModule=h.field(zoomType,"b"); inheritedZoom=h.method(BuildInfo.LENS_ROUTE_INHERITED_ZOOM_OWNER,BuildInfo.LENS_ROUTE_INHERITED_ZOOM_METHOD,int.class,float.class,float.class);
+        specialCapture=h.method("W6.c","a"); specialTest=h.method("W6.c",BuildInfo.LENS_ROUTE_CAPTURE_BUSY_METHOD);
+        videoGuard=h.method(BuildInfo.LENS_ROUTE_VIDEO_GUARD_TYPE_OWNER,"j");
+        professionalMenu = new ProfessionalLensMenu(h);
         validLens=h.method(professionalLens,"checkValueValid",int.class,String.class);
-        lensEntries=h.field("r2.C0$c","a"); entryConstructor=h.type("r2.C0$a").getDeclaredConstructor();
-        entryConstructor.setAccessible(true); entryToken=h.field("r2.C0$a","a");
-        entryId=h.field("r2.C0$a","c"); entryLabel=h.field("r2.C0$a","b");
-        standaloneLabel=h.field("Rh.e","pref_camera_zoom_mode_entry_tele_5X_abbr");
-        running=h.method("g2.a","g"); front=h.method("u2.Y","N");
-        zoomStops=h.method("com.android.camera.data.data.i","T",int.class,boolean.class);
-        cameraSegments=h.method("com.android.camera.Camera","Ls",h.type("com.android.camera.Camera"),h.type("u6.g"));
-        segmentsNative=h.method("com.android.camera.data.data.i","h0",List.class,int.class,float.class,float.class,List.class);
-        highPixel=h.method("com.android.camera.data.data.i","r1",int.class); gripStops=h.field("X5.f","a");
+        running=h.method("g2.a","g"); front=h.method(BuildInfo.LENS_ROUTE_REAR_OWNER,"N");
+        zoomStops=h.method(BuildInfo.LENS_ROUTE_ZOOM_STOPS_OWNER,BuildInfo.LENS_ROUTE_ZOOM_STOPS_METHOD,int.class,boolean.class);
+        cameraSegments=h.method(BuildInfo.LENS_ROUTE_SEGMENT_SETUP_OWNER,BuildInfo.LENS_ROUTE_SEGMENT_SETUP_METHOD,h.type("com.android.camera.Camera"),h.type(BuildInfo.LENS_ROUTE_SETUP_ARG));
+        segmentsNative=h.method(BuildInfo.LENS_ROUTE_ZOOM_STOPS_OWNER,"h0",List.class,int.class,float.class,float.class,List.class);
+        highPixel=h.method(BuildInfo.LENS_ROUTE_ZOOM_STOPS_OWNER,"r1",int.class); gripStops=h.field(h.field("X5.d","b").getType(),"a");
         cameraProtocols=h.method("com.android.camera.Camera","registerProtocol");
         registerProtocols=h.method("q6.b","e",Class[].class);
-        baseProtocols=new Class<?>[]{h.type("R6.h"),h.type("R6.M0"),h.type("R6.F0"),h.type("R6.F"),h.type("v8.b"),h.type("R6.S0")};
+        baseProtocols=new Class<?>[]{h.type("R6.h"),h.type("R6.M0"),h.type("R6.F0"),h.type("R6.F"),h.type(BuildInfo.LENS_ROUTE_GRIP_PROTOCOL),h.type("R6.S0")};
         extraProtocol=h.type("R6.e0");
         route=new PhysicalLensRoute(this); caller=new NativeCaller(h.loader);
         dataZoom=new DataZoomPort(h); ultraPixel=new UltraPixelPort(h);
@@ -242,20 +235,14 @@ public final class LensPort implements PhysicalLensRoute.Camera {
             @Override protected void before(MethodHookParam p) throws Throwable {
                 if (!professionalZoom.isInstance(p.thisObject)) return;
                 Optional<?> capture=(Optional<?>)specialCapture.invoke(null);
-                Object mapper=specialMapper.newInstance(6);
-                Optional<?> mapped=(Optional<?>)specialTest.invoke(capture,mapper);
-                if ((mapped.isPresent() && (boolean)mapped.get())
+                if ((capture.isPresent() && (boolean)specialTest.invoke(capture.get()))
                         || (boolean)videoGuard.invoke(null) || (int)p.args[0]==2 || (int)p.args[0]==1) return;
                 Object module=((WeakReference<?>)zoomModule.get(p.thisObject)).get();
                 Object caps=managerCaps.invoke(moduleManager.invoke(module));
                 if (switchProfessional((float)p.args[1],(float)p.args[2],(int)p.args[0],capabilitiesId.getInt(caps),module)) p.setResult(true);
             }
         });
-        HookDiagnostics.hookMethod(lensMap,new LensHook() {
-            @Override @SuppressWarnings("unchecked") protected void after(MethodHookParam p) throws Throwable {
-                if (!p.hasThrowable()) completeProLens((LinkedHashMap<String,Object>)lensEntries.get(p.getResult()),(int)p.args[0]);
-            }
-        });
+        professionalMenu.install();
         HookDiagnostics.hookMethod(validLens,new LensHook() {
             @Override protected void before(MethodHookParam p) { if ("Standalone".equals(p.args[1])) p.setResult(true); }
         });
@@ -323,17 +310,6 @@ public final class LensPort implements PhysicalLensRoute.Camera {
         if (config!=null) setValue.invoke(config,mode,want);
         if (cropEnabled) return false;
         reopen.invoke(null,module,false); return true;
-    }
-
-    public void completeProLens(LinkedHashMap<String,Object> values,int mode) throws ReflectiveOperationException {
-        if ((mode!=167 && mode!=180) || (boolean)front.invoke(running.invoke(null)) || values.containsKey("Standalone")) return;
-        int id=standalone(); if (id<0) return;
-        float[] stops=(float[])zoomStops.invoke(null,mode,false); if (stops==null) return;
-        float target=(float)standaloneZoom.invoke(null); if (!(target>0.0f)) return;
-        for (float stop:stops) if (stop==target) {
-            Object entry=entryConstructor.newInstance(); entryToken.set(entry,"Standalone"); entryId.setInt(entry,id);
-            entryLabel.setInt(entry,standaloneLabel.getInt(null)); values.put("Standalone",entry); return;
-        }
     }
 
     public void completeProStops(ArrayList<Float> values,int mode) throws ReflectiveOperationException {

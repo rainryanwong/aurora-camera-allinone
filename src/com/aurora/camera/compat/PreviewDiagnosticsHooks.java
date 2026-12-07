@@ -41,7 +41,7 @@ final class PreviewDiagnosticsHooks implements HookPlan {
     }
 
     static PreviewDiagnosticsHooks resolve(Host host, String cameraDataDir) throws ReflectiveOperationException {
-        Method completed = host.method("l9.y0$k", "onCaptureCompleted", CameraCaptureSession.class,
+        Method completed = host.method(BuildInfo.PREVIEW_COMPLETED_OWNER, BuildInfo.PREVIEW_COMPLETED_METHOD, CameraCaptureSession.class,
                 CaptureRequest.class, TotalCaptureResult.class);
         Method property = Class.forName("android.os.SystemProperties").getMethod("get", String.class);
         return new PreviewDiagnosticsHooks(completed, property, new File(cameraDataDir, "cache/aurora-preview.frames"));

@@ -8,6 +8,7 @@ import android.hardware.camera2.CaptureResult;
 import android.util.Log;
 import android.view.View;
 import com.aurora.camera.compat.Host;
+import com.aurora.camera.compat.BuildInfo;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
@@ -52,17 +53,17 @@ public final class CinematicRuntime implements SmartDolly.Runtime,SmartDollyAsd.
     private volatile Tags tags;
 
     public CinematicRuntime(Host host)throws ReflectiveOperationException {
-        Class<?> capabilities=host.type("l9.g"),vendor=host.type("ia.D0"),manager=host.type("k6.k");
+        Class<?> capabilities=host.type("l9.g"),vendor=host.type("ia.D0"),manager=host.type(BuildInfo.CINE_MANAGER);
         Class<?> preferences=host.type("Xh.a"),baseComponent=host.type("com.android.camera.data.data.c");
-        Class<?> module=host.type("com.android.camera.module.u"),pipeline=host.type("com.android.camera.module.interceptor.base.a");
-        Class<?> resultType=host.type("c2.e"),callbackType=host.type("com.android.camera.module.b0");
-        Class<?> display=host.type("E1.V4"),preview=host.type("E1.z3");
-        optionType=host.type("v2.p");rangeType=host.type("v2.q");speedType=host.type("v2.r");
-        asdType=host.type("s6.D");cinematicType=host.type("com.android.camera.features.mode.cinematic.CinematicModule");
+        Class<?> module=host.type(BuildInfo.DIRECTOR_CAMERA_MODULE),pipeline=host.type("com.android.camera.module.interceptor.base.a");
+        Class<?> resultType=host.type(BuildInfo.CINE_SUBJECT),callbackType=host.type(BuildInfo.CINE_MODULE_RENDER_OWNER);
+        Class<?> display=host.type(BuildInfo.CINE_DISPLAY),preview=host.type(BuildInfo.CINE_PREVIEW);
+        optionType=host.type(BuildInfo.CINE_OPTION);rangeType=host.type(BuildInfo.CINE_RANGE);speedType=host.type(BuildInfo.CINE_SPEED);
+        asdType=host.type(BuildInfo.CINE_ASD);cinematicType=host.type("com.android.camera.features.mode.cinematic.CinematicModule");
         baseInterceptorType=host.type("com.android.camera.module.interceptor.base.i");
-        controllerType=host.type("r6.W");zoomProtocolType=host.type("R6.y");
-        zoomImplementation=host.type("com.android.camera.features.mode.cinematic.j");
-        running=m(host,"g2.a","j",host.type("v2.F0"),true);
+        controllerType=host.type(BuildInfo.CINE_CURRENT_MODULE_OWNER);zoomProtocolType=host.type("R6.y");
+        zoomImplementation=host.type(BuildInfo.CINE_ZOOM_START_OWNER);
+        running=m(host,"g2.a","j",host.type(BuildInfo.CINE_RUNNING),true);
         component=m(host,"Xh.b","x",Object.class,false,Class.class);
         getChoice=m(host,baseComponent.getName(),"getComponentValue",String.class,false,int.class);
         findIndex=m(host,baseComponent.getName(),"findIndexOfValue",int.class,false,String.class);
@@ -83,37 +84,37 @@ public final class CinematicRuntime implements SmartDolly.Runtime,SmartDollyAsd.
         Class<?> metadata=host.type("android.hardware.camera2.impl.CameraMetadataNative");
         nativeMetadata=m(host,"Tp.b","c",metadata,true,host.type("android.hardware.camera2.CameraCharacteristics"));
         vendorKeys=m(host,metadata.getName(),"getAllVendorKeys",ArrayList.class,false,Class.class);
-        globalSource=m(host,"g2.a","g",host.type("u2.Y"),true);
-        sourceIndex=f(host,"u2.Y","u",int.class);
-        lookupMode=m(host,"u2.Y","D",int.class,false,int.class);
+        globalSource=m(host,"g2.a","g",host.type(BuildInfo.VIDEO_WM_FRONT_OWNER),true);
+        sourceIndex=f(host,BuildInfo.VIDEO_WM_FRONT_OWNER,"u",int.class);
+        lookupMode=m(host,BuildInfo.VIDEO_WM_FRONT_OWNER,"D",int.class,false,int.class);
         currentController=m(host,"R6.D","a",Optional.class,true);
-        currentModule=m(host,controllerType.getName(),"ja",Optional.class,false);
+        currentModule=m(host,controllerType.getName(),BuildInfo.CINE_CURRENT_MODULE_METHOD,Optional.class,false);
         moduleIndex=m(host,module.getName(),"getModuleIndex",int.class,false);
         moduleAlive=m(host,module.getName(),"isDeviceAndModuleAlive",boolean.class,false);
         isRecording=m(host,module.getName(),"isRecording",boolean.class,false);
         departed=m(host,module.getName(),"isDeparted",boolean.class,false);
         moduleIndexField=f(host,module.getName(),"mModuleIndex",int.class);
         managerCapabilities=m(host,manager.getName(),"c",capabilities,false);
-        managerData=m(host,manager.getName(),"K0",host.type("l9.i0"),false);
-        sessionTags=f(host,"l9.i0","b",host.type("l9.z1"));
-        writeSession=m(host,"l9.z1","a",void.class,false,vendor,Object.class);
-        requestCapabilities=f(host,"l9.y0","D",capabilities);
+        managerData=m(host,manager.getName(),"K0",host.type(BuildInfo.CINE_REQUEST_DATA),false);
+        sessionTags=f(host,BuildInfo.CINE_REQUEST_DATA,"b",host.type(BuildInfo.CINE_SESSION_TAGS));
+        writeSession=m(host,BuildInfo.CINE_SESSION_TAGS,"a",void.class,false,vendor,Object.class);
+        requestCapabilities=f(host,BuildInfo.VIDEO_WM_REQUEST_OWNER,"D",capabilities);
 
         append=m(host,cinematicType.getName(),"appendModuleExternalASD",void.class,false,pipeline);
         registerInterceptor=m(host,pipeline.getName(),"a",void.class,false,baseInterceptorType);
-        sessionMode=m(host,"com.android.camera.features.mode.cinematic.h","i",int.class,false,host.type("y3.w"));
-        sessionSettings=m(host,"com.android.camera.features.mode.cinematic.h","r",void.class,false,manager);
-        baseSessionSettings=m(host,"y3.f","r",void.class,false,manager);
-        previewSettings=m(host,"l9.y0","M1",void.class,false,CaptureRequest.Builder.class);
-        recordSettings=m(host,"l9.y0","N1",void.class,false,CaptureRequest.Builder.class);
-        requestSettings=m(host,"l9.y0","Q1",void.class,false,int.class,CaptureRequest.Builder.class);
+        sessionMode=m(host,BuildInfo.CINE_SESSION,"i",int.class,false,host.type("y3.w"));
+        sessionSettings=m(host,BuildInfo.CINE_SESSION,"r",void.class,false,manager);
+        baseSessionSettings=m(host,BuildInfo.CINE_BASE_SESSION,"r",void.class,false,manager);
+        previewSettings=m(host,BuildInfo.VIDEO_WM_REQUEST_OWNER,"M1",void.class,false,CaptureRequest.Builder.class);
+        recordSettings=m(host,BuildInfo.VIDEO_WM_REQUEST_OWNER,"N1",void.class,false,CaptureRequest.Builder.class);
+        requestSettings=m(host,BuildInfo.VIDEO_WM_REQUEST_OWNER,"Q1",void.class,false,int.class,CaptureRequest.Builder.class);
         options=m(host,optionType.getName(),"initItems",List.class,false);
-        menuEntries=m(host,"com.android.camera.features.mode.cinematic.d","f",List.class,false);
-        panelInitialize=m(host,"com.android.camera.features.mode.cinematic.m","initView",void.class,false,View.class);
-        panelRefresh=m(host,"com.android.camera.features.mode.cinematic.m","Bs",void.class,false);
-        panelChoice=f(host,"com.android.camera.features.mode.cinematic.m","m",optionType);
-        panelIndex=f(host,"com.android.camera.features.mode.cinematic.m","r",int.class);
-        panelAutoLayout=f(host,"com.android.camera.features.mode.cinematic.m","t",host.type("android.widget.LinearLayout"));
+        menuEntries=m(host,BuildInfo.CINE_MENU,"f",List.class,false);
+        panelInitialize=m(host,BuildInfo.CINE_PANEL_REFRESH_OWNER,"initView",void.class,false,View.class);
+        panelRefresh=m(host,BuildInfo.CINE_PANEL_REFRESH_OWNER,BuildInfo.CINE_PANEL_REFRESH_METHOD,void.class,false);
+        panelChoice=f(host,BuildInfo.CINE_PANEL_REFRESH_OWNER,"m",optionType);
+        panelIndex=f(host,BuildInfo.CINE_PANEL_REFRESH_OWNER,"r",int.class);
+        panelAutoLayout=f(host,BuildInfo.CINE_PANEL_REFRESH_OWNER,"t",host.type("android.widget.LinearLayout"));
         onActive=m(host,cinematicType.getName(),"onActive",void.class,false);
         baseOnActive=m(host,"com.android.camera.module.VideoModule","onActive",void.class,false);
         onInactive=m(host,cinematicType.getName(),"onInactive",void.class,false);
@@ -129,11 +130,12 @@ public final class CinematicRuntime implements SmartDolly.Runtime,SmartDollyAsd.
         needUnlockTip=f(host,cinematicType.getName(),"mNeedCinematicUnlockTip",boolean.class);
         hasDoubleTapped=f(host,cinematicType.getName(),"mHasDoubleTaped",boolean.class);
         callback=f(host,module.getName(),"mCallback",callbackType);
-        moduleRender=m(host,callbackType.getName(),"fi",host.type("F8.j"),false);
+        moduleRender=m(host,callbackType.getName(),BuildInfo.CINE_MODULE_RENDER_METHOD,host.type(BuildInfo.CINE_RENDER_OWNER),false);
         renderFeature=sf(host,"Ku.d","f",host.type("Ku.d"));
-        addRender=m(host,"F8.j","V0",host.type("Tu.x"),false,host.type("Ku.d"));
-        defaultZoom=m(host,"com.android.camera.data.data.F","p0",String.class,true);
-        zoomInitializer=host.type("E3.g").getDeclaredConstructor(float.class,int.class);
+        addRender=m(host,BuildInfo.CINE_RENDER_OWNER,BuildInfo.CINE_RENDER_METHOD,host.type(BuildInfo.CINE_RENDER_RESULT),false,host.type("Ku.d"));
+        defaultZoom=m(host,BuildInfo.DIRECTOR_SIMPLE_DISPLAY_OWNER,"p0",String.class,true);
+        zoomInitializer=BuildInfo.CINE_ZOOM_INIT_SELECTOR ? host.type(BuildInfo.CINE_ZOOM_INIT).getDeclaredConstructor(float.class,int.class)
+                : host.type(BuildInfo.CINE_ZOOM_INIT).getDeclaredConstructor(float.class);
         zoomInitializer.setAccessible(true);
 
         Class<?> interceptorBase=host.type("com.android.camera.module.interceptor.base.c");
@@ -150,15 +152,15 @@ public final class CinematicRuntime implements SmartDolly.Runtime,SmartDollyAsd.
         registerTag=m(host,baseInterceptorType.getName(),"addAndGetTag",host.type("com.android.camera.module.interceptor.base.b"),false,CaptureResult.Key.class);
         sensorRect=m(host,"l9.h","d",Rect.class,true,capabilities);
         getCallback=m(host,module.getName(),"getModuleCallback",callbackType,false);
-        getPreview=m(host,callbackType.getName(),"o0",preview,false);
+        getPreview=m(host,callbackType.getName(),BuildInfo.CINE_GET_PREVIEW_METHOD,preview,false);
         displayWidth=f(host,display.getName(),"s",int.class);
         displayHeight=f(host,display.getName(),"t",int.class);
         orientation=m(host,module.getName(),"getCameraDisplayOrientation",int.class,false);
         cropSourceTag=sf(host,"r8.e","b",vendor);
         cropVendor=m(host,"ia.E0","l",Object.class,true,CaptureResult.class,vendor,int.class);
-        cropFromRequest=m(host,"Cw.t","C",float.class,true,Rect.class,Rect.class);
+        cropFromRequest=m(host,BuildInfo.CINE_CROP_OWNER,BuildInfo.CINE_CROP_METHOD,float.class,true,Rect.class,Rect.class);
         cropFromResult=m(host,"Kr.i","l",float.class,true,Rect.class,CaptureResult.class);
-        sensorTransform=m(host,"Cw.t","w",void.class,true,Matrix.class,Rect.class,float.class);
+        sensorTransform=m(host,BuildInfo.CINE_SENSOR_MATRIX_OWNER,BuildInfo.CINE_SENSOR_MATRIX_METHOD,void.class,true,Matrix.class,Rect.class,float.class);
         displayTransform=m(host,"sm.b","e",void.class,true,Matrix.class,boolean.class,boolean.class,
                 int.class,int.class,int.class,int.class,int.class,int.class,int.class);
         subjectConstructor=resultType.getDeclaredConstructor(Rect.class,int.class,int.class,int.class);
@@ -170,18 +172,18 @@ public final class CinematicRuntime implements SmartDolly.Runtime,SmartDollyAsd.
         subjectPreviousType=f(host,resultType.getName(),"f",int.class);
         subjectPreviousStatus=f(host,resultType.getName(),"e",int.class);
         overlayReceiver=m(host,"R6.u0","a",Optional.class,true);
-        overlaySubjects=m(host,"R6.u0","a2",void.class,false,ArrayList.class,boolean.class,boolean.class);
-        audioTracking=m(host,"com.android.camera.data.data.n","G",boolean.class,true,int.class);
+        overlaySubjects=m(host,BuildInfo.CINE_SUBJECTS_OWNER,BuildInfo.CINE_SUBJECTS_METHOD,void.class,false,ArrayList.class,boolean.class,boolean.class);
+        audioTracking=m(host,BuildInfo.DIRECTOR_SAVED_LENS_OWNER,"G",boolean.class,true,int.class);
         trackRect=m(host,module.getName(),"setTrackRect",void.class,false,Rect.class,int.class);
         audioZoom=m(host,module.getName(),"setAiAudioZoomLvManually",void.class,false,float.class);
         hintReceiver=m(host,"R6.m1","a",Optional.class,true);
-        hint=m(host,"R6.m1","lj",void.class,false,int.class,int.class,String.class,long.class);
+        hint=m(host,BuildInfo.CINE_HINT_OWNER,BuildInfo.CINE_HINT_METHOD,void.class,false,int.class,int.class,String.class,long.class);
         protocolRegistry=sf(host,"O6.i$a","a",host.type("O6.i"));
         protocol=m(host,"O6.i","d",Optional.class,false,Class.class);
-        zoomStart=m(host,zoomProtocolType.getName(),"kd",void.class,false,float.class,float.class,float.class,boolean.class);
+        zoomStart=m(host,zoomProtocolType.getName(),BuildInfo.CINE_ZOOM_START_METHOD,void.class,false,float.class,float.class,float.class,boolean.class);
         animator=f(host,zoomImplementation.getName(),"a",ValueAnimator.class);
-        busyStart=m(host,"V6.b","b",boolean.class,true);
-        busyAction=m(host,"V6.b","f",boolean.class,true);
+        busyStart=m(host,BuildInfo.CINE_BUSY_START_OWNER,BuildInfo.CINE_BUSY_START_METHOD,boolean.class,true);
+        busyAction=m(host,BuildInfo.CINE_BUSY_ACTION_OWNER,BuildInfo.CINE_BUSY_ACTION_METHOD,boolean.class,true);
         bottomReceiver=m(host,"R6.j0","a",Optional.class,true);
         openBottom=m(host,"R6.j0","h",void.class,false,int.class,int.class,int.class);
         menu=new MenuFactory(host);
@@ -291,7 +293,7 @@ public final class CinematicRuntime implements SmartDolly.Runtime,SmartDollyAsd.
             // side effect by executing the unchanged stock method at this point.
             call(menu.cinematicCapabilityTouch,null);
             float zoom=Float.valueOf((String)call(defaultZoom,null));
-            @SuppressWarnings("unchecked") Consumer<Object> initializer=(Consumer<Object>)construct(zoomInitializer,zoom,1);
+            @SuppressWarnings("unchecked") Consumer<Object> initializer=(Consumer<Object>)(BuildInfo.CINE_ZOOM_INIT_SELECTOR ? construct(zoomInitializer,zoom,1) : construct(zoomInitializer,zoom));
             @SuppressWarnings("unchecked") Optional<Object> controller=(Optional<Object>)call(currentController,null);
             controller.ifPresent(initializer);
         }
@@ -306,9 +308,12 @@ public final class CinematicRuntime implements SmartDolly.Runtime,SmartDollyAsd.
     private static final class MenuFactory {
         final Class<?> builder;
         final Object allocator;
+        final int menuIcon, menuTitle;
         final Method allocate,factory,cinematicCapabilityTouch;
         final Field enabled,visible,id,order,icon,title,selected,click;
         MenuFactory(Host host)throws ReflectiveOperationException{
+            menuIcon=Integer.parseInt(BuildInfo.CINE_MENU_ICON);
+            menuTitle=host.field("Rh.e","cinematic_panel_title").getInt(null);
             builder=host.type("Z4.g$a");Class<?> base=host.type("Z4.a$a");
             if(builder.getSuperclass()!=base||builder.getDeclaredConstructors().length!=0)
                 throw new NoSuchMethodException("Exact R8 Z4.g$a without constructor required");
@@ -317,7 +322,7 @@ public final class CinematicRuntime implements SmartDolly.Runtime,SmartDollyAsd.
             icon=f(host,base.getName(),"d",int.class);title=f(host,base.getName(),"g",int.class);
             selected=f(host,base.getName(),"j",boolean.class);click=f(host,base.getName(),"a",View.OnClickListener.class);
             factory=m(host,builder.getName(),"f",host.type("Z4.g"),false);
-            cinematicCapabilityTouch=m(host,"com.android.camera.data.data.F","C",void.class,true);
+            cinematicCapabilityTouch=m(host,BuildInfo.DIRECTOR_SIMPLE_DISPLAY_OWNER,"C",void.class,true);
             Class<?> unsafe=Class.forName("sun.misc.Unsafe");
             Field singleton=unsafe.getDeclaredField("theUnsafe");singleton.setAccessible(true);allocator=singleton.get(null);
             allocate=unsafe.getDeclaredMethod("allocateInstance",Class.class);allocate.setAccessible(true);
@@ -326,7 +331,7 @@ public final class CinematicRuntime implements SmartDolly.Runtime,SmartDollyAsd.
             Object value=call(allocate,allocator,builder);
             // Complete body of actual Z4.a$a(int): Object init, k/l=true, c=id.
             write(enabled,value,true);write(visible,value,true);write(id,value,24);
-            write(order,value,0);write(icon,value,0x7f080689);write(title,value,0x7f1404a5);
+            write(order,value,0);write(icon,value,menuIcon);write(title,value,menuTitle);
             write(selected,value,policy.selected());
             write(click,value,new View.OnClickListener(){@Override public void onClick(View view){policy.click();}});
             return call(factory,value);

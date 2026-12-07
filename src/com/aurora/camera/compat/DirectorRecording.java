@@ -13,25 +13,25 @@ final class DirectorRecording {
     private static final int MODE = 164;
     private static final int QUALITY = 208;
     private static final int QUALITY_TEXT_LAYOUT = 1;
-    private static final int TOP_CONFIG_COLOR = 0x7f060b96;
+    private static final int TOP_CONFIG_COLOR = Integer.parseInt(BuildInfo.DIRECTOR_TOP_COLOR);
     private static final String QUALITY_SCOPE = "director-quality-view";
 
     private DirectorRecording() {}
 
     static HookPlan prepare(Host host) throws ReflectiveOperationException {
-        Class<?> quality = host.type("r2.h0");
+        Class<?> quality = host.type(BuildInfo.VLQ_LIST_OWNER);
         Method qualityKey = host.method(quality, "getKey", int.class);
         Method dataConfig = host.method("g2.a", "a");
         Method component = host.method("Xh.b", "x", Class.class);
         Field resolution = host.field(quality, "g");
         Field frameRate = host.field(quality, "h");
-        Method nextResolution = host.method(resolution.getType(), "n", int.class);
-        Method nextFrameRate = host.method(frameRate.getType(), "o", int.class);
-        Method applyResolution = host.method("X9.i0", "G2", String.class);
-        Method applyFrameRate = host.method("X9.i0", "B2", String.class);
-        Method clickResolution = host.method("X9.i0", "Gq", View.class);
-        Method clickFrameRate = host.method("X9.i0", "E9", View.class);
-        Field topMode = host.field("X9.i0", "k");
+        Method nextResolution = host.method(resolution.getType(), BuildInfo.DIRECTOR_RES_NEXT_METHOD, int.class);
+        Method nextFrameRate = host.method(frameRate.getType(), BuildInfo.DIRECTOR_FPS_NEXT_METHOD, int.class);
+        Method applyResolution = host.method(BuildInfo.DIRECTOR_FPS_APPLY_OWNER, BuildInfo.DIRECTOR_RES_APPLY_METHOD, String.class);
+        Method applyFrameRate = host.method(BuildInfo.DIRECTOR_FPS_APPLY_OWNER, BuildInfo.DIRECTOR_FPS_APPLY_METHOD, String.class);
+        Method clickResolution = host.method(BuildInfo.DIRECTOR_FPS_APPLY_OWNER, BuildInfo.DIRECTOR_RES_CLICK_METHOD, View.class);
+        Method clickFrameRate = host.method(BuildInfo.DIRECTOR_FPS_APPLY_OWNER, BuildInfo.DIRECTOR_FPS_CLICK_METHOD, View.class);
+        Field topMode = host.field(BuildInfo.DIRECTOR_FPS_APPLY_OWNER, "k");
         Field itemId = host.field("b5.i", "c");
 
         String top = "com.android.camera2.compat.theme.custom.mm.top.topbarview.TopBarView";
@@ -39,12 +39,12 @@ final class DirectorRecording {
         Field holderParent = host.field(top + "$h", "b");
         Field scrap = host.field(top + "$h", "a");
         Field adapter = host.field(top, "h");
-        Field adapterItems = host.field("ba.q", "e");
+        Field adapterItems = host.field(BuildInfo.DIRECTOR_ADAPTER_OWNER, "e");
         Field holderView = host.field(top + "$l", "d");
         Field holderPosition = host.field(top + "$l", "e");
         Field holderLayoutPosition = host.field(top + "$l", "g");
         Method markHolder = host.method(top + "$l", "a", int.class);
-        Method inflate = host.method("ba.u", "f", ViewGroup.class, int.class);
+        Method inflate = host.method(BuildInfo.DIRECTOR_INFLATE_OWNER, BuildInfo.DIRECTOR_INFLATE_METHOD, ViewGroup.class, int.class);
         Method bindIconHolder = host.method("ba.f", "g", host.type("b5.j"));
         Class<?> qualityView = host.type("com.xiaomi.camera.ui.base.top.ui.topbar.view.VideoQualityTextView");
         Method setTexts = host.method(qualityView, "setTexts", String[].class);
@@ -55,16 +55,16 @@ final class DirectorRecording {
         Method color = host.method("f2.e", "a", int.class, boolean.class);
         ThreadLocal<Object> qualityParent = new ThreadLocal<>();
         Class<?> director = host.type("C3.m");
-        Class<?> manager = host.type("k6.k");
-        Method tagMode = host.method("y3.e", "p", manager);
-        Method videoQuality = host.method("com.android.camera.data.data.n", "w", int.class, int.class);
+        Class<?> manager = host.type(BuildInfo.DIRECTOR_MANAGER);
+        Method tagMode = host.method(BuildInfo.DIRECTOR_TAG_OWNER, BuildInfo.DIRECTOR_TAG_METHOD, manager);
+        Method videoQuality = host.method(BuildInfo.IMAGE_GATE_ACTIVE_OWNER, "w", int.class, int.class);
         Method cameraFacing = host.method(manager, "n0");
         Method requestState = host.method(manager, "K0");
-        Field settings = host.field("l9.i0", "a");
-        Field overrideMode = host.field("l9.j0", "K3");
-        Field sessionParams = host.field("l9.i0", "b");
+        Field settings = host.field(requestState.getReturnType(), "a");
+        Field overrideMode = host.field(settings.getType(), "K3");
+        Field sessionParams = host.field(requestState.getReturnType(), "b");
         Object moduleTag = host.field("ia.y0", "Y").get(null);
-        Method writeTag = host.method("l9.z1", "a", host.type("ia.D0"), Object.class);
+        Method writeTag = host.method(sessionParams.getType(), "a", host.type("ia.D0"), Object.class);
 
         Runnable install = () -> {
             HookDiagnostics.hookMethod(tagMode, new StrictHook() {

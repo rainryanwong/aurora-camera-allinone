@@ -52,6 +52,11 @@ public final class Classic239Hooks {
         final NativeNotes249 notes=new NativeNotes249(h,nativePreferences);
         final ClassicCvHooks240 cvHooks=new ClassicCvHooks240(h);
         final ClassicPreview241 preview=new ClassicPreview241(h);
+        final ClassicQuickEntry quickEntry = BuildInfo.LEGACY_CAMERA ? null : new ClassicQuickEntry(h);
+        final ClassicQuickPanel quickPanel = BuildInfo.LEGACY_CAMERA ? null : new ClassicQuickPanel();
+        final Method cameraPause = quickPanel == null ? null : h.method("com.android.camera.a", "onPause");
+        final Method cameraBack = quickPanel == null ? null : h.method("com.android.camera.Camera", "onBackPressed");
+        final String choiceValue=FilterContract.fieldOfType(h.type("miuix.preference.SingleChoicePreferenceCategory"),String.class).getName();
         final Method settings=h.method("com.android.camera.fragment.settings.CameraAdvancePreferenceFragment","registerPreferenceListener");
         final Method populate=h.method("com.android.camera.fragment.settings.CameraPreferenceFragment","addCurrentPreferences");
         final Method register=h.method("com.android.camera.fragment.settings.CameraPreferenceFragment","registerPreferenceListener");
@@ -63,8 +68,8 @@ public final class Classic239Hooks {
         final Method write=h.method("com.xiaomi.camera.mivi.filter.MIVILutSaver","writeLutToDir",String.class,String.class,byte[].class);
         final Method save=h.method("com.xiaomi.camera.mivi.filter.MIVILutSaver","saveLutToCameraFileDir",String.class);
         final Method draw=h.method("o3.b","c",int.class,FloatBuffer.class,FloatBuffer.class,Context.class);
-        final Method nativeDraw=h.method("Tu.h","g",h.type("Iu.w"));
-        final Method nativeAttach=h.method("Tu.c","d",h.type("Iu.s"));
+        final Method nativeDraw=h.method(BuildInfo.CS_DRAW_OWNER,BuildInfo.CS_DRAW_METHOD,h.type(BuildInfo.CS_DRAW_INPUT));
+        final Method nativeAttach=h.method(BuildInfo.CS_ATTACH_OWNER,BuildInfo.CS_ATTACH_METHOD,h.type(BuildInfo.CS_ENGINE));
         final Method cameraResume=h.method("com.android.camera.a","onResume");
         final Class<?> nativeClassicRenderer=h.type("Tu.c");
         final java.lang.reflect.Field rendererToken=h.field("Tu.h","D"),rendererBitmap=h.field("Tu.h","J"),rendererAttribute=h.field("Tu.h","G");
@@ -76,8 +81,8 @@ public final class Classic239Hooks {
         final java.lang.reflect.Field renderCvId=h.field("com.xiaomi.camera.mivi.filter.MIVIRenderTag","mCvFilterEffectId");
         final java.lang.reflect.Field renderCvDegree=h.field("com.xiaomi.camera.mivi.filter.MIVIRenderTag","mCvFilterDegree");
         final Method asd=h.method("p9.b","b",CaptureRequest.Builder.class,boolean.class);
-        final Method asdRequest=h.method("l9.o0","l",CaptureRequest.Builder.class,int.class,h.type("l9.j0"));
-        final java.lang.reflect.Field requestMode=h.field("l9.j0","K3");
+        final Method asdRequest=h.method(BuildInfo.CS_ASD_OWNER,BuildInfo.CS_ASD_METHOD,CaptureRequest.Builder.class,int.class,h.type(BuildInfo.CS_ASD_CONFIG));
+        final java.lang.reflect.Field requestMode=h.field(BuildInfo.CS_ASD_CONFIG,BuildInfo.CS_REQUEST_MODE);
         final java.lang.reflect.Field asdTag=h.field("ia.A0","G1");
         final Method vendorKey=h.method("ia.D0","a");
         return new HookPlan(){
@@ -112,6 +117,11 @@ public final class Classic239Hooks {
                 catch(java.security.NoSuchAlgorithmException impossible){throw new AssertionError(impossible);}
             }
             int mode(){Object global=XposedHelpers.callStaticMethod(type("g2.a"),"g");return(Integer)call(global,"D",XposedHelpers.getObjectField(global,"u"));}
+            boolean quickSupported(){
+                Object global=XposedHelpers.callStaticMethod(type("g2.a"),"g");
+                int current=(Integer)call(global,"D",XposedHelpers.getObjectField(global,"u"));
+                return ClassicCatalog239.supportsMode(current) && (Boolean)call(global,"L");
+            }
             Activity activity(Object fragment){return(Activity)call(fragment,"requireActivity");}
             boolean own(Object fragment){Activity owner=activity(fragment);return owner.getClass().getName().equals("com.android.camera.fragment.settings.PreferenceExtraActivity")&&owner.getIntent().getBooleanExtra(PAGE,false);}
             void title(Object fragment){com.aurora.camera.compat.ui.NativePageTitle257.set(activity(fragment),"徕卡经典风格");}
@@ -130,7 +140,7 @@ public final class Classic239Hooks {
                 call(row,"a0",key);call(row,"e0",label);call(row,"c0",summary);XposedHelpers.setBooleanField(row,"t",false);call(group,"j0",row);return row;
             }
             String asdSummary(Boolean override){
-                boolean topAi=(Boolean)XposedHelpers.callStaticMethod(type("com.android.camera.data.data.i"),"i",163);
+                boolean topAi=(Boolean)XposedHelpers.callStaticMethod(type(BuildInfo.FV_ID_OWNER),"i",163);
                 return AsdSummary241.text(latestNativeAsd,topAi,override);
             }
             void refreshPreview(String reason){
@@ -157,7 +167,7 @@ public final class Classic239Hooks {
                         if(saved)call(args[0],"c0",asdSummary(selected));return saved;
                     }));call(group,"j0",toggle);
                 }
-                boolean nativeDefault=latestNativeAsd!=null?latestNativeAsd:(Boolean)XposedHelpers.callStaticMethod(type("com.android.camera.data.data.i"),"i",163);
+                boolean nativeDefault=latestNativeAsd!=null?latestNativeAsd:(Boolean)XposedHelpers.callStaticMethod(type(BuildInfo.FV_ID_OWNER),"i",163);
                 call(toggle,"setChecked",prefs().getBoolean(ASD,nativeDefault));
                 call(toggle,"c0",asdSummary(prefs().contains(ASD)?prefs().getBoolean(ASD,false):null));
             }
@@ -165,9 +175,9 @@ public final class Classic239Hooks {
                 Object screen=XposedHelpers.getObjectField(fragment,"mPreferenceGroup");
                 notes.addClassic(fragment,screen,NOTE_TEXT);
                 Object choices=call(fragment,"addSingleChoicePreferenceCategory",screen,CHOICES,ClassicCatalog239.LABELS.clone(),ClassicCatalog239.IDS.clone(),true);
-                XposedHelpers.setObjectField(choices,"p0",model());
+                XposedHelpers.setObjectField(choices,choiceValue,model());
                 XposedHelpers.setObjectField(choices,"f",listener(()->{
-                    selectModel((String)XposedHelpers.getObjectField(choices,"p0"));
+                    selectModel((String)XposedHelpers.getObjectField(choices,choiceValue));
                 }));title(fragment);
             }
             void selectModel(String selected) {
@@ -177,6 +187,7 @@ public final class Classic239Hooks {
                 }
                 Log.i("AuroraClassic241", "selection_committed model=" + selected);
                 refresh();
+                if (quickEntry != null) quickEntry.refresh();
             }
 
             boolean classicActive() {
@@ -289,13 +300,52 @@ public final class Classic239Hooks {
                 }
                 Object effect=XposedHelpers.callStaticMethod(type("com.xiaomi.camera.effect.EffectController"),"u");
                 refreshPreview("classic_model_selection");
-                Log.i("AuroraClassic241","refresh_scheduled model="+model()+" publications=24 cvEffectId="+call(effect,"j")+" cvType="+XposedHelpers.callStaticMethod(type("com.android.camera.data.data.i"),"o"));
+                Log.i("AuroraClassic241","refresh_scheduled model="+model()+" publications=24 cvEffectId="+call(effect,"j")+" cvType="+XposedHelpers.callStaticMethod(type(BuildInfo.FV_ID_OWNER),"o"));
             }
             public void install(){
                 notes.install();
                 final java.util.function.Supplier<String> selected=this::model;
                 final java.util.function.IntSupplier currentMode=this::mode;
-                cvRuntime=cvHooks.install(new ClassicCvHooks240.Selection(){public String model(){return selected.get();}public int mode(){return currentMode.getAsInt();}});
+                cvRuntime=cvHooks.install(new ClassicCvHooks240.Selection(){
+                    public String model(){return selected.get();}
+                    public int mode(){return currentMode.getAsInt();}
+                    public void photographyStyleCommitted(){
+                        if (quickEntry == null) return;
+                        new android.os.Handler(Looper.getMainLooper()).post(() -> {
+                            if (!classicActive()) quickPanel.close();
+                            quickEntry.refresh();
+                        });
+                    }
+                });
+                if (quickEntry != null) {
+                    HookDiagnostics.Operation selection = HookDiagnostics.operation("预览菜单徕卡经典风格");
+                    quickEntry.install(() -> quickPanel.label(model()), view -> {
+                        quickPanel.show(view, model(), id -> {
+                            if (!quickSupported() || !classicActive()) {
+                                quickPanel.close();
+                                return false;
+                            }
+                            try {
+                                if (!id.equals(model())) selectModel(id);
+                                selection.ran();
+                                return true;
+                            } catch (RuntimeException | LinkageError failure) {
+                                selection.failed(failure);
+                                android.widget.Toast.makeText(view.getContext(), "风格切换失败，请查看模块诊断", android.widget.Toast.LENGTH_SHORT).show();
+                                return false;
+                            }
+                        });
+                    }, this::quickSupported, this::classicActive);
+                    HookDiagnostics.hookMethod(cameraBack, new StrictHook() {
+                        @Override protected void before(MethodHookParam p) {
+                            if (quickPanel.close()) p.setResult(null);
+                        }
+                    });
+                    HookDiagnostics.hookMethod(cameraPause, new StrictHook() {
+                        @Override protected void before(MethodHookParam p) { quickPanel.close(); }
+                    });
+                    selection.registered();
+                }
                 HookDiagnostics.hookMethod(settings,new StrictHook(){@Override protected void after(MethodHookParam p){if(!p.hasThrowable())addSettings(p.thisObject);}});
                 HookDiagnostics.hookMethod(populate,new StrictHook(){@Override protected void before(MethodHookParam p){if(own(p.thisObject)){populate(p.thisObject);p.setResult(null);}}});
                 HookDiagnostics.hookMethod(register,new StrictHook(){@Override protected void before(MethodHookParam p){if(own(p.thisObject))p.setResult(null);}});

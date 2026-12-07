@@ -1,7 +1,9 @@
 package com.aurora.camera.compat.filter;
+import com.aurora.camera.compat.BuildInfo;
 
 import android.content.Context;
 import com.aurora.camera.compat.Host;
+import com.aurora.camera.compat.FilterContract;
 import com.aurora.camera.compat.filter.FilterWorkspace215.Entry;
 import java.io.File;
 import java.io.IOException;
@@ -41,7 +43,7 @@ public final class PhoenixDefaults257 {
         this(host,runtime,new FilterWorkspace215(host,runtime),new LutWorkspace237(host,runtime));
     }
     PhoenixDefaults257(Host host,LutRuntime229 runtime,FilterWorkspace215 workspace,LutWorkspace237 imported)throws ReflectiveOperationException{
-        this.runtime=runtime;this.workspace=workspace;this.imported=imported;parameters=host.field("U9.S","e");nativeCatalog=new NativeCatalog(host,runtime);
+        this.runtime=runtime;this.workspace=workspace;this.imported=imported;parameters=host.field(BuildInfo.FILTER_ROW,"e");nativeCatalog=new NativeCatalog(host,runtime);
     }
     /** Keep user imports and recipes; deleted module resources use their own restore action. */
     public void reset(Object owner,Context context)throws IOException{
@@ -142,12 +144,12 @@ public final class PhoenixDefaults257 {
         NativeCatalog(Host host,LutRuntime229 runtime)throws ReflectiveOperationException{
             this.runtime=runtime;repository=host.method("g2.a","a");component=host.method("Xh.b","x",Class.class);filterType=host.type("r2.t");
             controller=host.method("com.xiaomi.camera.effect.EffectController","u");catalog=host.method("com.xiaomi.camera.effect.EffectController","q",int.class);infoId=host.method("i3.b","a");
-            mapperProvider=host.field("i2.a","a");mapperGet=host.method("i2.b","c");map=host.method("j2.d","j",int.class,ArrayList.class,host.type("l9.g"));
-            items=host.field("com.android.camera.data.data.c","mItems");category=host.field("r2.a","a");capabilities=host.field("v2.U","b");
-            itemValue=host.field("com.android.camera.data.data.d","r");itemName=host.field("com.android.camera.data.data.d","l");itemLabel=host.field("com.android.camera.data.data.d","o");binding=host.field("com.android.camera.features.mode.capture.e","M");
+            mapperProvider=host.field("i2.a","a");mapperGet=host.method("i2.b","c");map=host.method(BuildInfo.WS_MAPPER_OWNER,BuildInfo.WS_MAPPER_METHOD,int.class,ArrayList.class,host.type("l9.g"));
+            items=host.field("com.android.camera.data.data.c","mItems");category=host.field("r2.a","a");capabilities=host.field(BuildInfo.WS_APPLY_OWNER,"b");
+            itemValue=host.field("com.android.camera.data.data.d","r");itemName=host.field("com.android.camera.data.data.d","l");itemLabel=host.field("com.android.camera.data.data.d","o");binding=FilterContract.fieldOfType(host.type("com.android.camera.features.mode.capture.e"),host.type("com.android.camera.data.data.d"));
             root=host.method("U9.a","getWorkspaceDir");rowType=host.method("U9.a","n");
-            create=host.method("U9.S","f",String.class,Class.class,String.class,boolean.class,String.class,String.class,int.class,boolean.class,String[].class);
-            parse=host.method("U9.S","N",int.class,String.class,Class.class,String.class);
+            create=host.method(BuildInfo.FILTER_ROW,"f",String.class,Class.class,String.class,boolean.class,String.class,String.class,int.class,boolean.class,String[].class);
+            parse=host.method(BuildInfo.FILTER_ROW,BuildInfo.FILTER_PARSE_METHOD,int.class,String.class,Class.class,String.class);
         }
         private Object filter(){return call(component,call(repository,null),filterType);}
         @SuppressWarnings("unchecked") void project(Object owner,int mode,boolean full)throws IOException{

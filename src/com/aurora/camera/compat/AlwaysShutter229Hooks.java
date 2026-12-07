@@ -22,9 +22,9 @@ public final class AlwaysShutter229Hooks {
     public static HookPlan resolve(Host h)throws ReflectiveOperationException{
         Options229 options=new Options229(h);
         Method setting=h.method("com.android.camera.fragment.settings.CameraCommonPreferenceFragment","registerPreferenceListener");
-        Method moduleSound=h.method("com.android.camera.module.u","playCameraSound",int.class);
-        Method gate=h.method("E1.g4","c"),load=h.method("E1.g4","g",int.class),play=h.method("E1.g4","p",float.class,int.class),release=h.method("E1.g4","n",int.class);
-        Method accept=h.method("E1.c4","accept",Object.class);Field variant=h.field("E1.c4","a"),event=h.field("E1.g4$d","a");Class<?> soundEvent=h.type("E1.g4$d");
+        Method moduleSound=h.method(h.type("com.android.camera.module.Camera2Module").getMethod("playCameraSound",int.class).getDeclaringClass(),"playCameraSound",int.class);
+        Method gate=h.method(BuildInfo.HEADPHONE_SOUND_OWNER,BuildInfo.HEADPHONE_SOUND_METHOD),load=h.method(BuildInfo.HEADPHONE_SOUND_OWNER,"g",int.class),play=h.method(BuildInfo.HEADPHONE_SOUND_OWNER,"p",float.class,int.class),release=h.method(BuildInfo.HEADPHONE_SOUND_OWNER,"n",int.class);
+        Method accept=h.method(BuildInfo.HEADPHONE_DISPATCH_OWNER,BuildInfo.HEADPHONE_DISPATCH_METHOD,Object.class);Field variant=h.field(BuildInfo.HEADPHONE_DISPATCH_OWNER,"a"),event=h.field(BuildInfo.HEADPHONE_SOUND_OWNER+"$d","a");Class<?> soundEvent=h.type(BuildInfo.HEADPHONE_SOUND_OWNER+"$d");
         Method legacy=AudioAttributes.Builder.class.getDeclaredMethod("setLegacyStreamType",int.class),build=AudioTrack.Builder.class.getDeclaredMethod("build"),ringer=AudioManager.class.getDeclaredMethod("getRingerMode");
         ThreadLocal<Boolean> dispatch=new ThreadLocal<>(),module=new ThreadLocal<>();ThreadLocal<AudioDeviceInfo> route=new ThreadLocal<>();ThreadLocal<Boolean> loading=new ThreadLocal<>();
         Map<Object,Map<Integer,Integer>> routes=Collections.synchronizedMap(new WeakHashMap<>());

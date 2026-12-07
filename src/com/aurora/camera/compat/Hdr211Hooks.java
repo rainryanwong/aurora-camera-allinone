@@ -14,12 +14,12 @@ import java.util.List;
 public final class Hdr211Hooks {
     private Hdr211Hooks() {}
     public static HookPlan resolve(Host h)throws ReflectiveOperationException{
-        final Method initialize=h.method("r2.A","w",h.type("com.android.camera.data.data.C"));
-        final Method cycle=h.method("r2.A","m",int.class),items=h.method("r2.A","getItems");
+        final Method initialize=h.method(BuildInfo.IMAGE_HDR_BUILD_OWNER,BuildInfo.IMAGE_HDR_BUILD_METHOD,h.type(BuildInfo.IMAGE_HDR_INPUT));
+        final Method cycle=h.method(BuildInfo.IMAGE_HDR_CYCLE_OWNER,BuildInfo.IMAGE_HDR_CYCLE_METHOD,int.class),items=h.method("r2.A","getItems");
         final Method value=h.method("r2.A","getComponentValue",int.class);
-        final Method description=h.method("r2.A","s",int.class),icons=h.method("r2.A","o");
+        final Method description=h.method("r2.A","s",int.class),icons=h.method(BuildInfo.IMAGE_HDR_NORMAL_OWNER,BuildInfo.IMAGE_HDR_NORMAL_METHOD);
         final Field rawItems=h.field("com.android.camera.data.data.c","mItems");
-        final Field inputMode=h.field("com.android.camera.data.data.C","a");
+        final Field inputMode=h.field(BuildInfo.IMAGE_HDR_INPUT,"a");
         final Field rowValue=h.field("com.android.camera.data.data.d","r");
         final Field image=h.field("com.android.camera.data.data.d","c"),selectedImage=h.field("com.android.camera.data.data.d","g");
         final Field shadow=h.field("com.android.camera.data.data.d","f"),selectedShadow=h.field("com.android.camera.data.data.d","h");
@@ -27,8 +27,8 @@ public final class Hdr211Hooks {
         final int onTitle=h.field("Rh.e","pref_simple_hdr_entry_on").getInt(null);
         final int onAccessibility=h.field("Rh.e","accessibility_hdr_on").getInt(null);
         final int onIcon=h.field("Rh.b","ic_new_config_hdr_normal").getInt(null);
-        final Field provider=h.field("Y6.j","a");
-        final Method themedIcon=h.method("Y6.k","J",String.class);
+        final Field provider=h.field(BuildInfo.IMAGE_GATE_ICONS_OWNER,BuildInfo.IMAGE_GATE_ICONS_METHOD);
+        final Method themedIcon=h.method(BuildInfo.IMAGE_HDR_ICON_OWNER,BuildInfo.IMAGE_HDR_ICON_METHOD,String.class);
         final Class<?> rowType=h.type("com.android.camera.data.data.d");
         // Stock d has no constructor after R8 and inherits only Object state.
         // As in the existing style allocator, preserve its VM defaults and fields.

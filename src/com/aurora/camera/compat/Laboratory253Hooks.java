@@ -31,6 +31,7 @@ public final class Laboratory253Hooks {
     private final Host host;
     private final LutRuntime229 runtime;
     private final NativePreferences240 preferences;
+    private final NativeNotes249 notes;
     private final MiuixDialogs dialogs;
     private final Options229 options;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -41,15 +42,15 @@ public final class Laboratory253Hooks {
     private java.util.function.Consumer<Activity> importRefresh;
     private CustomFilterStore253 store;
     public Laboratory253Hooks(Host host,LutRuntime229 runtime)throws ReflectiveOperationException{
-        this.host=host;this.runtime=runtime;preferences=new NativePreferences240(host);dialogs=new MiuixDialogs(host);options=new Options229(host);
+        this.host=host;this.runtime=runtime;preferences=new NativePreferences240(host);notes=new NativeNotes249(host,preferences);dialogs=new MiuixDialogs(host);options=new Options229(host);
         lab=host.method("com.android.camera.fragment.settings.CameraAdvancePreferenceFragment","registerPreferenceListener");
         populate=host.method("com.android.camera.fragment.settings.CameraPreferenceFragment","addCurrentPreferences");
         register=host.method("com.android.camera.fragment.settings.CameraPreferenceFragment","registerPreferenceListener");
         initialize=host.method("com.android.camera.fragment.settings.b","initializeActivity");resume=host.method("com.android.camera.fragment.settings.CameraPreferenceFragment","onResume");
         update=host.method("com.android.camera.fragment.settings.b","updatePreferences",host.type("androidx.preference.PreferenceGroup"),SharedPreferences.class);
         result=host.method("androidx.fragment.app.Fragment","onActivityResult",int.class,int.class,Intent.class);
-        destroy=host.method("androidx.fragment.app.Fragment","onDestroy");bind=host.method("androidx.preference.Preference","D",host.type("androidx.preference.l"));
-        bindText=host.method("miuix.preference.TextPreference","D",host.type("androidx.preference.l"));
+        destroy=host.method("androidx.fragment.app.Fragment","onDestroy");bind=host.method("androidx.preference.Preference",BuildInfo.WS_PREF_BIND_METHOD,host.type("androidx.preference.l"));
+        bindText=host.method("miuix.preference.TextPreference",BuildInfo.WS_PREF_BIND_METHOD,host.type("androidx.preference.l"));
         start=host.method("androidx.fragment.app.Fragment","startActivityForResult",Intent.class,int.class);
         host.type("miuix.androidbasewidget.widget.ProgressBar").getDeclaredConstructor(Context.class,android.util.AttributeSet.class);
         host.type("miuix.androidbasewidget.widget.StateEditText").getDeclaredConstructor(Context.class,android.util.AttributeSet.class);
@@ -66,6 +67,7 @@ public final class Laboratory253Hooks {
         if(store==null)try{store=new CustomFilterStore253(host,runtime);}catch(ReflectiveOperationException failure){throw new IllegalStateException(failure);}return store;
     }
     public void install(){
+        notes.install();
         HookDiagnostics.hookMethod(lab,new StrictHook(2000){@Override protected void after(MethodHookParam p){
             if(p.hasThrowable())return;Object f=p.thisObject;
             options.addSwitch(f,ViewfinderDebugHooks.PARAMETERS,"取景参数调试","在取景器显示对焦、白平衡、ISO、快门及 HDR 和夜景状态。重新打开相机后生效",null,null);
@@ -73,11 +75,13 @@ public final class Laboratory253Hooks {
             options.addAction(f,CUSTOM,"自定义滤镜管理","搜索、去重和批量删除自建配方与导入滤镜",()->open(f,"filters"));
             options.addAction(f,BACKUP,"备份与恢复","备份相机设置、菜单与模式布局及模块选项",()->open(f,"backup"));
             options.addSwitch(f,FilterStrength270.KEY,"滤镜强度调节","打开照片滤镜面板时显示强度操作条",null,null);
+            if(!BuildInfo.LEGACY_CAMERA)options.addSwitch(f,ProPhotoFilterList.KEY,"专业拍照滤镜切换优化","较多滤镜场景下，优化切换滤镜的操作和效率",null,null);
             options.addSwitch(f,SuperTelephotoHooks.TOGGLE_OPTIMIZATION,"AI超级长焦开关优化","优化调整为关闭和开启两档。",null,null);
             options.addSwitch(f,SuperTelephotoHooks.ZOOM10,"AI超级长焦10倍及以上启用","将超级长焦增强的启用倍率调整为10×及以上",null,null);
             preferences.regroupLaboratoryTools(f);
+            if (!BuildInfo.LEGACY_CAMERA) Dcg16Settings.add(f, options, preferences);
             options.addAction(f,CameraCloudControls.ENTRY,CameraCloudControls.TITLE,
-                    "自定义开启相机下发云控能力",BACKUP,()->open(f,CameraCloudControls.PAGE));
+                    "管理相机接收的拍摄功能、动态策略、MiVi、滤镜和水印配置",BACKUP,()->open(f,CameraCloudControls.PAGE));
         }});
         HookDiagnostics.hookMethod(populate,new StrictHook(){@Override protected void before(MethodHookParam p){
             String kind=kind(p.thisObject);if(kind==null)return;Page page=page(p.thisObject,kind);page.render();if(!kind.equals("backup")&&!kind.equals(CameraCloudControls.PAGE))main.post(page::load);p.setResult(null);
@@ -193,17 +197,18 @@ public final class Laboratory253Hooks {
         void render(){
             if(!attached())return;Object root=XposedHelpers.getObjectField(fragment,"mPreferenceGroup");call(root,"m0");resultGroups.clear();title();
             if(kind.equals(CameraCloudControls.PAGE)){
+                notes.addCloud(fragment,root,"开启开关后，相机停止接收或读取对应云控。关闭后按原厂时机更新。推送开关仅控制推送触发的刷新。");
                 for(CameraCloudControls.Control control:CameraCloudControls.Control.values()){
-                    options.addSwitch(fragment,control.key,"停用"+control.title,"开启后停止接收，关闭时接受云控",null,null);
+                    options.addSwitch(fragment,control.key,"停用"+control.title,control.description,null,null);
                 }
                 Object reset=category(root,"camera_cloud_reset_group",null,Integer.MAX_VALUE);
                 String failure=CameraCloudControls.resetError(options.prefs());
-                row(reset,"camera_cloud_reset","清除已有云控配置",failure==null?"重新打开相机后恢复 ROM 本地配置":"上次清除未完成："+failure,this::confirmCloudReset);
+                row(reset,"camera_cloud_reset","清除相机应用内云控配置",failure==null?"重新打开相机后恢复 ROM 本地配置":"上次清除未完成："+failure,this::confirmCloudReset);
                 return;
             }
             if(kind.equals("backup")){
                 Object group=category(root,"backup_actions","相机与模块设置",0);
-                row(group,"settings_backup_create","创建备份","保存设置、顶部与下拉菜单布局、模式排序、模块选项及设置引用的滤镜资源",()->choose(WRITE));
+                row(group,"settings_backup_create","创建备份","保存相机设置、菜单布局、模式预设、主角运镜选项、自定义滤镜和水印资源。底层挂载开关由 WebUI 单独管理",()->choose(WRITE));
                 row(group,"settings_backup_restore","恢复备份","选择备份文件并恢复设置",()->dialogs.builder(activity(fragment)).setTitle("恢复相机设置").setMessage("选择备份后，将替换对应的相机设置、菜单布局和模块选项。恢复完成后关闭相机，再重新打开。").setNegativeButton("取消",null).setPositiveButton("选择备份",(d,w)->choose(RESTORE)).show());return;
             }
             if(kind.equals("import")){renderImport(root);return;}
@@ -218,8 +223,8 @@ public final class Laboratory253Hooks {
             addSearch(root);renderRows(root);
         }
         void confirmCloudReset(){
-            dialogs.builder(activity(fragment)).setTitle("清除已有云控配置")
-                    .setMessage("清除这五类已接收的配置并关闭相机。重新打开相机后将读取 ROM 本地配置，仍接受云控的项目可以再次更新。")
+            dialogs.builder(activity(fragment)).setTitle("清除相机应用内云控配置")
+                    .setMessage("清除相机应用内已接收的拍摄功能、动态策略、MiVi、滤镜和水印配置，并关闭相机。底层相机配置和推送刷新开关保持原状。重新打开相机后将读取 ROM 本地配置，仍接受云控的项目可以再次更新。")
                     .setNegativeButton("取消",null).setPositiveButton("清除并关闭相机",(dialog,which)->{
                         if(!CameraCloudControls.queueReset(options.prefs())){
                             message("操作未完成","无法保存清除请求");
@@ -250,7 +255,7 @@ public final class Laboratory253Hooks {
         }
         void addSearch(Object root){
             Object group=category(root,"filter_search",null,1);Object row=row(group,"filter_search_controls","","",null);
-            XposedHelpers.setIntField(row,"V",android.R.layout.activity_list_item);XposedHelpers.setIntField(row,"W",0);
+            XposedHelpers.setIntField(row,BuildInfo.WS_PREF_LAYOUT,android.R.layout.activity_list_item);XposedHelpers.setIntField(row,BuildInfo.WS_PREF_WIDGET,0);
             XposedHelpers.setBooleanField(row,"e0",false);XposedHelpers.setAdditionalInstanceField(row,SEARCH,this);
         }
         int dp(int value){return Math.round(value*activity(fragment).getResources().getDisplayMetrics().density);}
@@ -260,11 +265,11 @@ public final class Laboratory253Hooks {
             Object previous=XposedHelpers.getAdditionalInstanceField(holder,SEARCH);
             if(previous==this){updateSelection();return;}
             holder.removeAllViews();
-            LinearLayout content=new LinearLayout(activity(fragment));content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(20),dp(6),dp(20),dp(6));
+            LinearLayout content=new LinearLayout(activity(fragment));content.setOrientation(LinearLayout.VERTICAL);content.setPadding(0,dp(6),0,dp(6));
             EditText input=(EditText)XposedHelpers.newInstance(type("miuix.androidbasewidget.widget.StateEditText"),activity(fragment),null);
-            input.setSingleLine(true);input.setTextSize(16);input.setHint("搜索滤镜名称或标识");input.setContentDescription("搜索滤镜名称或标识");input.setBackgroundColor(android.graphics.Color.TRANSPARENT);input.setPadding(0,0,0,0);input.setText(query);input.setSelection(input.length());
+            input.setSingleLine(true);input.setTextSize(16);input.setHint("搜索滤镜名称或标识");input.setContentDescription("搜索滤镜名称或标识");input.setText(query);input.setSelection(input.length());
             content.addView(input,new LinearLayout.LayoutParams(-1,dp(52)));
-            LinearLayout actions=new LinearLayout(activity(fragment));actions.setGravity(Gravity.CENTER_VERTICAL);TextView selectionCount=new TextView(activity(fragment));selectionCount.setTextSize(12);selectionCount.setTextColor(color(android.R.attr.textColorSecondary));selectionCounts.add(new WeakReference<>(selectionCount));
+            LinearLayout actions=new LinearLayout(activity(fragment));actions.setGravity(Gravity.CENTER_VERTICAL);actions.setPadding(dp(20),0,dp(20),0);TextView selectionCount=new TextView(activity(fragment));selectionCount.setTextSize(12);selectionCount.setTextColor(color(android.R.attr.textColorSecondary));selectionCounts.add(new WeakReference<>(selectionCount));
             actions.addView(selectionCount,new LinearLayout.LayoutParams(0,-2,1));
             for(boolean invert:new boolean[]{false,true}){TextView action=new TextView(activity(fragment));action.setText(invert?"反选":"全选");action.setTextSize(13);action.setTextColor(0xff3482ff);action.setGravity(Gravity.CENTER);action.setMinWidth(dp(48));action.setPadding(dp(8),0,dp(8),0);action.setOnClickListener(view->{if(busy)return;if(kind.equals("import"))batchImport(invert);else batch(invert);});actions.addView(action,new LinearLayout.LayoutParams(-2,dp(48)));}
             content.addView(actions,new LinearLayout.LayoutParams(-1,-2));holder.addView(content,new ViewGroup.LayoutParams(-1,-2));XposedHelpers.setAdditionalInstanceField(holder,SEARCH,this);updateSelection();

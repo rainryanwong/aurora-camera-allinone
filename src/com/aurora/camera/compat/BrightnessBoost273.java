@@ -45,22 +45,27 @@ public final class BrightnessBoost273 {
         if(value<2065||value>3600)throw new IllegalStateException("亮度数值须为 2065–3600");
         final Context context=options.context();
         Intent battery=context.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if(battery==null||!battery.hasExtra(BatteryManager.EXTRA_TEMPERATURE)){toast.accept("无法读取电池温度，请稍后再试");return;}
+        if(battery==null||!battery.hasExtra(BatteryManager.EXTRA_TEMPERATURE)){toast.accept("亮度提升未开启：无法读取电池温度，请稍后再试。");return;}
         if(battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0)>MAX_BATTERY_TEMPERATURE_C*10){hot();return;}
         final boolean unlimited=AuthorOptions273.enabled(context,"aurora_author_brightness_unlimited");
         Session session=new Session();current=session;changed.run();
         io.execute(()->run(session,context,value,unlimited));
     }
-    private void hot(){toast.accept("当前手机温度过高，请稍后再试");}
+    private void hot(){toast.accept("亮度提升未开启：手机温度过高，请等手机降温后再试。");}
     public void focus(boolean focused){
         Session session=current;if(session==null)return;
         synchronized(session){
+            if(session.suspended==!focused)return;
             session.suspended=!focused;
             if(session.process!=null&&!session.stop)try{
                 session.process.getOutputStream().write((focused?"prepare\n":"pause\n").getBytes(StandardCharsets.UTF_8));
                 session.process.getOutputStream().flush();
             }catch(IOException failure){Log.e(TAG,"Cannot update brightness focus",failure);}
         }
+    }
+    private void releaseWindow(){
+        try{window.release();}
+        catch(RuntimeException failure){Log.e(TAG,"Cannot restore camera window brightness",failure);stop();toast.accept("相机窗口亮度恢复失败，请退出相机");}
     }
     public void stop(){
         Session session=current;if(session==null)return;
@@ -114,12 +119,14 @@ public final class BrightnessBoost273 {
                         main.post(()->{
                         synchronized(session){
                             if(current!=session||session.stop||session.suspended)return;
-                            window.pin(baseline);
-                            try{session.process.getOutputStream().write("resume\n".getBytes(StandardCharsets.UTF_8));session.process.getOutputStream().flush();}
-                            catch(IOException failure){Log.e(TAG,"Cannot start brightness hold",failure);stop();}
+                            try{
+                                if(!window.pin(baseline)){focus(false);return;}
+                                session.process.getOutputStream().write("resume\n".getBytes(StandardCharsets.UTF_8));
+                                session.process.getOutputStream().flush();
+                            }catch(IOException|RuntimeException failure){Log.e(TAG,"Cannot start brightness hold",failure);stop();}
                         }
                     });}
-                    if(line.equals("Brightness suspended"))main.post(()->{if(current==session&&session.suspended)window.release();});Log.i(TAG,line);if(output.length()<2048)output.append(line).append('\n');}
+                    if(line.equals("Brightness suspended"))main.post(()->{if(current==session&&session.suspended)releaseWindow();});Log.i(TAG,line);if(output.length()<2048)output.append(line).append('\n');}
             }
             int code=process.waitFor();
             if(code!=0&&!tooHot)throw new IOException("root brightness exit "+code+": "+output);
@@ -130,10 +137,10 @@ public final class BrightnessBoost273 {
         final Throwable failure=error;
         final boolean overTemperature=tooHot;
         main.post(()->{
-            if(current==session){window.release();current=null;}
+            if(current==session){current=null;releaseWindow();}
             changed.run();
             if(overTemperature)hot();
-            if(failure!=null){Log.e(TAG,"Brightness operation failed",failure);toast.accept("亮度提升失败，请检查 Root 授权与温度读取");}
+            if(failure!=null){Log.e(TAG,"Brightness operation failed",failure);toast.accept("亮度提升失败，请检查相机 Root 权限");}
         });
     }
 }

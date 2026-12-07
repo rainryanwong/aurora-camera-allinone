@@ -1,5 +1,5 @@
 version: 3.0.3
-apkFileName: Aurora-M3-save-editor-0.4.apk
+apkFileName: Aurora-M3-save-editor-0.10.apk
 usesFramework:
   ids:
   - 1
@@ -7,8 +7,8 @@ sdkInfo:
   minSdkVersion: 31
   targetSdkVersion: 35
 versionInfo:
-  versionCode: 2011002
-  versionName: Aurora-M3-v16-save-editor-v0.5
+  versionCode: 2011007
+  versionName: Aurora-M3-v16-save-editor-v0.10
 resourcesInfo:
   packageId: 127
 doNotCompress:

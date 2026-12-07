@@ -64,11 +64,8 @@ else
   echo "Read-only vendor merge added the two palette libraries"
 fi
 for name in libAuroraBridge.so libAuroraCandy.so; do
-  localfile=$MODDIR/system/vendor/lib64/$name
-  [ -s "$localfile" ] && [ -f "/vendor/lib64/$name" ] || fail "vendor module mount missing: $name"
-  if [ -z "$overlay_id" ] && ! root_same_file "$localfile" "/vendor/lib64/$name"; then
-    "$BB" cmp -s "$localfile" "/vendor/lib64/$name" || fail "vendor library mismatch: $name"
-  fi
+  root_vendor_library_matches "$MODDIR" "$name" "/vendor/lib64/$name" ||
+    fail "vendor module library missing or mismatched: $name"
 done
 if ! root_same_file "$SOURCE" "$TARGET"; then
   # The M3 directory merge already bind-mounts its lower photo plugin.

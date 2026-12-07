@@ -9,7 +9,7 @@ import java.lang.reflect.Method;
 public final class TargetZoomHooks {
     private TargetZoomHooks() {}
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
-        final Method gate = host.method("k6.e", "t0");
+        final Method gate = host.method(BuildInfo.STALE_ZOOM_OWNER, BuildInfo.STALE_ZOOM_METHOD);
         if (gate.getReturnType() != boolean.class)
             throw new NoSuchMethodException("F30 target-zoom gate return type");
         return new HookPlan() {

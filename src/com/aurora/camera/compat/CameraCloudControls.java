@@ -23,7 +23,7 @@ import java.util.Set;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Controls the stock 1770 camera's cloud rule requests and cached configuration. */
+/** Controls the camera app's cloud rule requests and cached configuration. */
 public final class CameraCloudControls implements HookPlan {
     static final String TITLE = "相机云控功能配置";
     static final String PAGE = "cloud_controls";
@@ -38,18 +38,22 @@ public final class CameraCloudControls implements HookPlan {
     private static final File ODM_DYNAMIC = new File("/odm/etc/camera/xiaomi/EcoInfoDynamic.json");
 
     enum Control {
-        FEATURE("拍摄功能云控", "aurora_block_cloud_feature", "camera_feature"),
-        DYNAMIC("动态相机策略云控", "aurora_block_cloud_dynamic", "camera_dynamic"),
-        MIVI("MiVi 配置云控", "aurora_block_cloud_mivi", "camera_app_mivi_v4_0"),
-        FILTER("滤镜云控", "aurora_block_cloud_filter", "camera_app_filter_leica", "camera_app_filter_none_leica"),
-        WATERMARK("水印云控", "aurora_block_cloud_watermark", "watermark_config", "video_watermark_config", "watermark_config_for_dev");
+        FEATURE("拍摄功能云控", "各拍摄功能按机型下发的启用条件和功能配置。", "aurora_block_cloud_feature", "camera_feature"),
+        DYNAMIC("动态相机策略云控", "相机交给底层的动态配置，ROM 本地策略仍可使用。", "aurora_block_cloud_dynamic", "camera_dynamic"),
+        MIVI("MiVi 配置云控", "相机应用内的 MiVi 平台能力、控制器配置及第三方应用适配名单。", "aurora_block_cloud_mivi", "camera_app_mivi_v4_0"),
+        FILTER("滤镜云控", "徕卡与非徕卡机型的在线滤镜目录和资源信息。", "aurora_block_cloud_filter", "camera_app_filter_leica", "camera_app_filter_none_leica"),
+        WATERMARK("水印云控", "照片、视频水印的在线模板目录、支持名单及开发版水印配置。", "aurora_block_cloud_watermark", "watermark_config", "video_watermark_config", "watermark_config_for_dev"),
+        HAL("底层相机云控", "停止相机从系统刷新 camera_hal 规则，保留已应用的底层配置。", "aurora_block_cloud_hal"),
+        PUSH("推送触发刷新", "忽略新收到的云控推送刷新指令，各分类的原厂定期更新仍按各自开关执行。", "aurora_block_cloud_push");
 
         final String title;
+        final String description;
         final String key;
         final String[] modules;
 
-        Control(String title, String key, String... modules) {
+        Control(String title, String description, String key, String... modules) {
             this.title = title;
+            this.description = description;
             this.key = key;
             this.modules = modules;
         }
@@ -57,6 +61,8 @@ public final class CameraCloudControls implements HookPlan {
 
     private final Method attach, fetch, cached, acceptResponse, saveRules;
     private final Method readMiViFile, applyMiVi, copyAssets, filterWatermarks;
+    private final Method halRefresh, pushRefresh;
+    private final Field halTask;
     private final Field responseModule, saveModule;
     private final Class<?> videoWatermarks;
     private final Constructor<?> ignoredRequest, requestFailure, requestResult;
@@ -66,20 +72,24 @@ public final class CameraCloudControls implements HookPlan {
 
     private CameraCloudControls(Host host) throws ReflectiveOperationException {
         attach = host.method("com.android.camera.CameraAppImpl", "attachBaseContext", Context.class);
-        fetch = host.method("Xe.f", "f", String.class, boolean.class);
-        cached = host.method("Xe.f", "e", String.class);
-        acceptResponse = host.method("ef.e", "invoke", Object.class);
-        responseModule = host.field("ef.e", "a");
+        fetch = host.method(BuildInfo.CLOUD_FETCH_OWNER, BuildInfo.CLOUD_FETCH_METHOD, String.class, boolean.class);
+        cached = host.method(BuildInfo.CLOUD_FETCH_OWNER, "e", String.class);
+        acceptResponse = host.method(BuildInfo.CLOUD_RESPONSE_OWNER, BuildInfo.CLOUD_RESPONSE_METHOD, Object.class);
+        responseModule = host.field(BuildInfo.CLOUD_RESPONSE_OWNER, "a");
         saveRules = host.method("Xe.a", "run");
         saveModule = host.field("Xe.a", "c");
         ignoredRequest = constructor(host, "df.d", int.class, Throwable.class);
-        requestFailure = constructor(host, "Ue.j$a", Throwable.class);
-        requestResult = constructor(host, "Ue.j", Object.class);
+        requestFailure = constructor(host, BuildInfo.CLOUD_ERROR_OWNER, Throwable.class);
+        requestResult = constructor(host, BuildInfo.CLOUD_RESULT_OWNER, Object.class);
         readMiViFile = host.method("s3.b", "b", String.class);
         applyMiVi = host.method("s3.a", "run");
         copyAssets = host.method("U8.a", "b", Context.class, String.class, File.class, boolean.class);
-        filterWatermarks = host.method("Gg.O", "d", boolean.class);
-        videoWatermarks = host.type("Gg.F");
+        filterWatermarks = host.method(BuildInfo.CLOUD_WATERMARK_OWNER, BuildInfo.CLOUD_WATERMARK_METHOD, boolean.class);
+        videoWatermarks = host.type(BuildInfo.CLOUD_VIDEO_WM_OWNER);
+        halRefresh = host.method(BuildInfo.CLOUD_HAL_REFRESH_OWNER, BuildInfo.CLOUD_HAL_REFRESH_METHOD);
+        halTask = host.field(BuildInfo.CLOUD_HAL_REFRESH_OWNER, BuildInfo.CLOUD_HAL_TASK_FIELD);
+        pushRefresh = host.method(BuildInfo.CLOUD_PUSH_REFRESH_OWNER, BuildInfo.CLOUD_PUSH_REFRESH_METHOD,
+                Context.class, host.type("com.miui.camerainfra.push.core.PushMessage"));
     }
 
     private static Constructor<?> constructor(Host host, String name, Class<?>... parameters)
@@ -121,6 +131,14 @@ public final class CameraCloudControls implements HookPlan {
                 options = context.getSharedPreferences(OPTIONS, Context.MODE_PRIVATE);
                 if (options.getBoolean(PENDING, false)) resetAtStartup();
             }
+        });
+        HookDiagnostics.hookMethod(halRefresh, new StrictHook() {
+            @Override protected void before(MethodHookParam p) throws Throwable {
+                if (halTask.getInt(p.thisObject) != 0) stopIfBlocked(p, Control.HAL);
+            }
+        });
+        HookDiagnostics.hookMethod(pushRefresh, new StrictHook() {
+            @Override protected void before(MethodHookParam p) { stopIfBlocked(p, Control.PUSH); }
         });
         HookDiagnostics.hookMethod(fetch, new StrictHook() {
             @Override protected void before(MethodHookParam param) throws Throwable {
@@ -171,6 +189,14 @@ public final class CameraCloudControls implements HookPlan {
                 }
             }
         });
+    }
+
+    private void stopIfBlocked(de.robv.android.xposed.XC_MethodHook.MethodHookParam p, Control control) {
+        SharedPreferences current = options;
+        if (current != null && current.getBoolean(control.key, false)) {
+            p.setResult(null);
+            Log.i(TAG, "Stopped cloud update: " + control.name());
+        }
     }
 
     private void resetAtStartup() {

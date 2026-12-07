@@ -4,6 +4,8 @@ import com.aurora.camera.diagnostics.HookDiagnostics;
 
 import android.util.Log;
 import com.aurora.camera.compat.HookPlan;
+import com.aurora.camera.compat.BuildInfo;
+import com.aurora.camera.compat.FilterContract;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.StrictHook;
 import java.lang.reflect.Field;
@@ -18,19 +20,20 @@ public final class Workspace248Hooks implements HookPlan {
     private final Method choose,isOriginal;
 
     private Workspace248Hooks(Host host) throws ReflectiveOperationException {
-        capture=host.type("com.android.camera.features.mode.capture.T");
+        capture=host.type(BuildInfo.FS_SAVE_OWNER);
         workspace=host.type("com.android.camera.features.mode.capture.d");
         row=host.type("com.android.camera.features.mode.capture.e");
-        Class<?> item=host.type("U9.S"),base=host.type("U9.a");
-        ownerWorkspace=host.field("U9.M","V");defaultRow=host.field("U9.M","W");
-        nativeOriginal=host.field(capture,"E0");
-        master=host.field("com.xiaomi.microfilm.vlog.vv.v","mItemList");
-        choose=host.method("U9.M","Yt",item,boolean.class,int.class);
-        isOriginal=host.method(row,"b0");
+        Class<?> item=host.type(BuildInfo.FILTER_ROW),base=host.type("U9.a");
+        Class<?> panel=host.type(BuildInfo.FS_SELECT_OWNER);
+        ownerWorkspace=FilterContract.fieldOfType(panel,base);defaultRow=FilterContract.fieldOfType(panel,item);
+        nativeOriginal=FilterContract.fieldOfType(capture,row);
+        master=host.field(BuildInfo.FILTER_WORKSPACES,"mItemList");
+        choose=host.method(panel,BuildInfo.FS_SELECT_METHOD,item,boolean.class,int.class);
+        isOriginal=host.method(row,BuildInfo.WS_ORIGINAL_METHOD);
         if(choose.getReturnType()!=void.class||isOriginal.getReturnType()!=boolean.class
                 ||ownerWorkspace.getType()!=base||defaultRow.getType()!=item||nativeOriginal.getType()!=row||master.getType()!=List.class
-                ||!host.type("U9.M").isAssignableFrom(capture)||!base.isAssignableFrom(workspace)||!item.isAssignableFrom(row))
-            throw new NoSuchMethodException("Workspace248 pinned Capture.T selection ABI differs");
+                ||!panel.isAssignableFrom(capture)||!base.isAssignableFrom(workspace)||!item.isAssignableFrom(row))
+            throw new NoSuchMethodException("Capture workspace selection contract differs");
     }
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {return new Workspace248Hooks(host);}
     @Override public String id(){return "248.capture-workspace-null-default";}

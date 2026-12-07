@@ -4,6 +4,8 @@ import com.aurora.camera.diagnostics.HookDiagnostics;
 
 import android.content.Context;
 import android.view.View;
+import com.aurora.camera.compat.BuildInfo;
+import com.aurora.camera.compat.FilterContract;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.StrictHook;
 import de.robv.android.xposed.XposedHelpers;
@@ -29,6 +31,7 @@ public final class PhotoFilterVisibility257 {
     private static PhotoFilterVisibility257 instance;
     private final FilterWorkspace215 workspace;
     private final Class<?> photo,filter;
+    private final int thumbnailKind=Integer.parseInt(BuildInfo.FP_TASK_KIND);
     private final Field component,rows,adapter,list,selected,click,mode,items,value,parameters,adapterRows,listRows,listIndex,cloudPanel,taskKind,taskPanel;
     private final Method getItems,restoreItems,index,currentValue,config,configure,closed,present,viewInit,notifyAdapter;
     private final List<Method> readers=new ArrayList<>(),maintenance=new ArrayList<>();
@@ -53,23 +56,22 @@ public final class PhotoFilterVisibility257 {
     }
     public PhotoFilterVisibility257(Host host,LutRuntime229 runtime)throws ReflectiveOperationException {
         workspace=new FilterWorkspace215(host,runtime);photo=host.type("com.android.camera.fragment.j0");filter=host.type("r2.t");
-        component=host.field("P9.i","P");rows=host.field("P9.i","R");adapter=host.field("P9.i","O");list=host.field("P9.i","M");selected=host.field("P9.i","V");click=host.field("P9.i","c0");mode=host.field("com.android.camera.fragment.h","mCurrentMode");
-        items=host.field("com.android.camera.data.data.c","mItems");value=host.field("com.android.camera.data.data.d","r");parameters=host.field("U9.S","e");
-        adapterRows=host.field("com.android.camera.fragment.d","f");listRows=host.field("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","a");listIndex=host.field("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","b");
-        getItems=host.method("r2.a","getItems");restoreItems=host.method("r2.a","n",int.class,ArrayList.class);index=host.method("P9.i","Qs");currentValue=host.method("P9.i","Ps");
-        config=host.method("R6.D","b");configure=host.method("R6.D","Un",int.class);closed=host.method("v2.U","s",int.class,boolean.class);present=host.method("P9.i","mt",int.class,String.class);
-        viewInit=host.method("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","c",host.type("com.android.camera.data.data.c"),int.class,host.type("P9.i"));notifyAdapter=host.method("androidx.recyclerview.widget.RecyclerView$g","notifyDataSetChanged");
-        readers.add(host.method("P9.i","Ts"));readers.add(host.method(photo,"Ns"));readers.add(index);
-        cloudRefresh=host.method("P9.i","Ks",host.type("P9.i"),ConcurrentHashMap.class);cloudResult=host.method("P9.h","a",Object.class);
-        // The synthetic observer's P9.i field is its captured panel; bind by the
-        // exact field descriptor because JADX may rename the one-letter symbol.
-        Field captured=null;for(Field field:host.type("P9.h").getDeclaredFields())if(field.getType()==host.type("P9.i")){field.setAccessible(true);captured=field;}
-        if(captured==null)throw new NoSuchFieldException("P9.h: LP9/i;");cloudPanel=captured;
-        thumbnail=host.method("Is.a","run");taskKind=host.field("Is.a","a");taskPanel=host.field("Is.a","b");
-        initialize=host.method(photo,"initView",View.class);resume=host.method(photo,"Cs",boolean.class);destroy=host.method("P9.i","Bs");
+        component=host.field(BuildInfo.FP_PANEL,BuildInfo.FP_COMPONENT);rows=host.field(BuildInfo.FP_PANEL,BuildInfo.FP_ROWS);adapter=host.field(BuildInfo.FP_PANEL,BuildInfo.FP_ADAPTER_FIELD);list=host.field(BuildInfo.FP_PANEL,BuildInfo.FP_LIST);selected=host.field(BuildInfo.FP_PANEL,BuildInfo.FP_SELECTED);click=host.field(BuildInfo.FP_PANEL,BuildInfo.FP_CLICK);mode=host.field(BuildInfo.WS_FRAGMENT,"mCurrentMode");
+        items=host.field("com.android.camera.data.data.c","mItems");value=host.field("com.android.camera.data.data.d","r");parameters=host.field(BuildInfo.FILTER_ROW,"e");
+        adapterRows=host.field(BuildInfo.FP_ADAPTER,"f");listRows=host.field("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","a");listIndex=host.field("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","b");
+        getItems=host.method("r2.a","getItems");restoreItems=host.method(BuildInfo.FP_RESTORE_OWNER,BuildInfo.FP_RESTORE_METHOD,int.class,ArrayList.class);index=host.method(BuildInfo.FP_PANEL,BuildInfo.FP_INDEX_METHOD);currentValue=host.method(BuildInfo.FP_PANEL,BuildInfo.FP_VALUE_METHOD);
+        config=host.method("R6.D","b");configure=host.method(BuildInfo.FP_CONFIG_OWNER,BuildInfo.FP_CONFIG_METHOD,int.class);closed=host.method(BuildInfo.WS_APPLY_OWNER,"s",int.class,boolean.class);present=host.method(BuildInfo.FP_PANEL,BuildInfo.FP_SHOW_METHOD,int.class,String.class);
+        viewInit=host.method("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","c",host.type("com.android.camera.data.data.c"),int.class,host.type(BuildInfo.FP_PANEL));notifyAdapter=host.method("androidx.recyclerview.widget.RecyclerView$g","notifyDataSetChanged");
+        readers.add(host.method(BuildInfo.FP_PANEL,BuildInfo.FP_READ_METHOD));readers.add(host.method(photo,BuildInfo.FP_CREATE_ADAPTER_METHOD));readers.add(index);
+        cloudRefresh=host.method(BuildInfo.FP_PANEL,BuildInfo.FP_CLOUD_METHOD,host.type(BuildInfo.FP_PANEL),ConcurrentHashMap.class);cloudResult=host.method(BuildInfo.FP_OBSERVER_OWNER,BuildInfo.FP_OBSERVER_METHOD,Object.class);
+        cloudPanel=FilterContract.fieldOfType(host.type(BuildInfo.FP_OBSERVER_OWNER),host.type(BuildInfo.FP_PANEL));
+        Class<?> task=host.type(BuildInfo.FP_TASK_OWNER);
+        thumbnail=host.method(task,BuildInfo.FP_TASK_METHOD);
+        taskKind=FilterContract.fieldOfType(task,int.class);taskPanel=FilterContract.fieldOfType(task,Object.class);
+        initialize=host.method(photo,"initView",View.class);resume=host.method(photo,BuildInfo.FP_RESUME_METHOD,boolean.class);destroy=host.method(BuildInfo.FP_PANEL,BuildInfo.FP_DESTROY_METHOD);
         for(Method method:host.type("com.android.camera.features.mode.capture.d").getDeclaredMethods())
             if(java.util.Arrays.asList("C","f","Q","G").contains(method.getName()))maintenance.add(method);
-        original=String.valueOf(host.field("i3.b","P").getInt(null));
+        original=String.valueOf(host.field("i3.b",BuildInfo.WS_NO_FILTER).getInt(null));
     }
     private static final int AI_PHOTO = 168;
     private static final String REAR_ORDER = "MiCamStyleRear";
@@ -192,7 +194,7 @@ public final class PhotoFilterVisibility257 {
             @Override protected void after(MethodHookParam p){try{if(!p.hasThrowable())capture(p.args[2]);}finally{leave(p);}}
         });
         HookDiagnostics.hookMethod(thumbnail,new StrictHook(1000){
-            @Override protected void before(MethodHookParam p){if((Integer)read(taskKind,p.thisObject)==3)enter(read(taskPanel,p.thisObject),true,p);}
+            @Override protected void before(MethodHookParam p){if((Integer)read(taskKind,p.thisObject)==thumbnailKind)enter(read(taskPanel,p.thisObject),true,p);}
             @Override protected void after(MethodHookParam p){leave(p);}
         });
         HookDiagnostics.hookMethod(getItems,new StrictHook(1000){@Override protected void after(MethodHookParam p)throws Throwable{

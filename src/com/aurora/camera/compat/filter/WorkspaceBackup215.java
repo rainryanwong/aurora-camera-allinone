@@ -12,7 +12,7 @@ import org.json.JSONObject;
 /** Configuration-only backup. External IDs are matched, never used as paths. */
 public final class WorkspaceBackup215 {
     public static final int LIMIT=1024*1024;
-    private static final String STOCK="e25b1ed5581baddd4e1d7f1ae60c1e0f1b1251645df5ba90dfbb9c42953b4a07";
+    private static final String STOCK=com.aurora.camera.compat.BuildInfo.STOCK_SHA256;
     private WorkspaceBackup215(){}
     public static JSONObject encode(String kind,List<String> ids,Set<String> hidden)throws JSONException {
         JSONArray rows=new JSONArray();for(String id:ids)rows.put(new JSONObject().put("id",id).put("enabled",!hidden.contains(id)));

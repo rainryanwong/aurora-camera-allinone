@@ -11,7 +11,7 @@ import java.lang.reflect.Method;
 public final class HdrPresentation214Hooks {
     private HdrPresentation214Hooks(){}
     public static HookPlan resolve(Host h)throws ReflectiveOperationException{
-        final Method normalIcons=h.method("r2.A","o");
+        final Method normalIcons=h.method(BuildInfo.IMAGE_HDR_NORMAL_OWNER,BuildInfo.IMAGE_HDR_NORMAL_METHOD);
         final int normalTop=h.field("Rh.b","ic_new_config_hdr_normal_top_mm").getInt(null);
         final int offMenu=h.field("Rh.b","ic_new_config_hdr_off").getInt(null);
         final int autoMenu=h.field("Rh.b","ic_top_config_hdr_auto").getInt(null);
@@ -19,17 +19,17 @@ public final class HdrPresentation214Hooks {
         final Method bind=h.method("com.android.camera2.compat.theme.custom.mm.top.LabelItemViewMM","a",boolean.class,h.type("com.android.camera.data.data.d"),int.class,Drawable.class,h.type("b5.i"),int.class);
         final Field configId=h.field("b5.i","c"),rowValue=h.field("com.android.camera.data.data.d","r");
         final Field rowImage=h.field("com.android.camera.data.data.d","c");
-        final Method click=h.method("X9.i0","z3",View.class),notify=h.method("X9.N","accept",Object.class);
-        final Field clickMode=h.field("X9.i0","k"),tip=h.field("X9.N","a");
+        final Method click=h.method(BuildInfo.HDR_UI_CLICK_OWNER,BuildInfo.HDR_UI_CLICK_METHOD,View.class),notify=h.method(BuildInfo.HDR_UI_ALERT_OWNER,BuildInfo.HDR_UI_ALERT_METHOD,Object.class);
+        final Field clickMode=h.field(BuildInfo.HDR_UI_CLICK_OWNER,"k"),tip=h.field(BuildInfo.HDR_UI_ALERT_OWNER,"a");
         // tip_hdr_on survives in the generated R class but was removed from
         // resources.arsc. accessibility_hdr_on is an existing localized string
         // in the actual 1770 APK (zh_CN: HDR，开启状态).
         final int tipAuto=h.field("Rh.e","tip_hdr_auto").getInt(null),tipOn=h.field("Rh.e","accessibility_hdr_on").getInt(null);
         final Method repository=h.method("g2.a","a"),component=h.method("Xh.b","x",Class.class);
         final Class<?> hdr=h.type("r2.A");final Method value=h.method(hdr,"getComponentValue",int.class);
-        final Method topFactory=h.method("X9.i3","invoke",Object.class),menuFactory=h.method("X9.D2","invoke",Object.class);
-        final Field topBuilder=h.field("X9.i3","b"),topMode=h.field("X9.i3","c"),topImage=h.field("b5.j$a","a"),topAnimation=h.field("b5.j$a","d");
-        final Field menuBuilder=h.field("X9.D2","c"),menuMode=h.field("X9.D2","b"),menuImage=h.field("b5.a$a","a"),menuAnimation=h.field("b5.a$a","b");
+        final Method topFactory=h.method(BuildInfo.HDR_UI_TOP_OWNER,BuildInfo.HDR_UI_TOP_METHOD,Object.class),menuFactory=h.method(BuildInfo.HDR_UI_MENU_OWNER,BuildInfo.HDR_UI_MENU_METHOD,Object.class);
+        final Field topBuilder=h.field(BuildInfo.HDR_UI_TOP_OWNER,"b"),topMode=h.field(BuildInfo.HDR_UI_TOP_OWNER,"c"),topImage=h.field("b5.j$a","a"),topAnimation=h.field("b5.j$a","d");
+        final Field menuBuilder=h.field(BuildInfo.HDR_UI_MENU_OWNER,"c"),menuMode=h.field(BuildInfo.HDR_UI_MENU_OWNER,"b"),menuImage=h.field("b5.a$a","a"),menuAnimation=h.field("b5.a$a","b");
         final ThreadLocal<Integer> clicks=new ThreadLocal<>();
         return new HookPlan(){
             public String id(){return "214.native-hdr-icons-and-tip";}

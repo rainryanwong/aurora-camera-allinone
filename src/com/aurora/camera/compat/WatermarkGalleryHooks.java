@@ -12,20 +12,20 @@ import java.lang.reflect.Method;
 
 /** Draw the native gallery layout directly at its ImageView resolution. */
 public final class WatermarkGalleryHooks {
-    private static final int THUMBNAIL_HEIGHT = 0x7f071b40;
+    private static final int THUMBNAIL_HEIGHT = Integer.parseInt(BuildInfo.WM_GALLERY_HEIGHT_ID);
     private static final String PREVIOUS = "watermark.gallery.previousHeight";
     private static final String ENTERED = "watermark.gallery.entered";
     private WatermarkGalleryHooks() {}
 
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
         Class<?> preference = host.type("com.android.camera.fragment.watermark.wmSettingV2.WmGalleryPreference");
-        Field context = host.field(preference, "g0");
-        Field manager = host.field(preference, "L0");
-        Class<?> photoManager = host.type("Gg.T");
-        Method load = host.method("v5.e", "run");
-        Field loadOwner = host.field("v5.e", "a");
-        Method update = host.method("S5.i0", "run");
-        Field updateOwner = host.field("S5.i0", "b");
+        Field context = host.field(preference, BuildInfo.WM_GALLERY_CONTEXT);
+        Field manager = host.field(preference, BuildInfo.WM_GALLERY_MANAGER);
+        Class<?> photoManager = host.type(BuildInfo.WM_PHOTO);
+        Method load = host.method(BuildInfo.WM_GALLERY_LOAD_OWNER, BuildInfo.WM_GALLERY_LOAD_METHOD);
+        Field loadOwner = host.field(BuildInfo.WM_GALLERY_LOAD_OWNER, BuildInfo.WM_GALLERY_LOAD_FIELD);
+        Method update = host.method(BuildInfo.WM_GALLERY_UPDATE_OWNER, BuildInfo.WM_GALLERY_UPDATE_METHOD);
+        Field updateOwner = host.field(BuildInfo.WM_GALLERY_UPDATE_OWNER, BuildInfo.WM_GALLERY_UPDATE_FIELD);
         Class<?> node = host.type("yu.a");
         Class<?> coverRoot = host.type("yu.n");
         Class<?> drawing = host.type("Au.a");

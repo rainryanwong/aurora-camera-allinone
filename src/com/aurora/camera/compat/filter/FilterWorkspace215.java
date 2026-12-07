@@ -1,4 +1,5 @@
 package com.aurora.camera.compat.filter;
+import com.aurora.camera.compat.BuildInfo;
 
 import com.aurora.camera.diagnostics.HookDiagnostics;
 
@@ -7,6 +8,7 @@ import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import com.aurora.camera.compat.Host;
+import com.aurora.camera.compat.FilterContract;
 import com.aurora.camera.compat.StrictHook;
 import de.robv.android.xposed.XposedHelpers;
 import java.io.IOException;
@@ -82,32 +84,35 @@ public final class FilterWorkspace215 {
         this(h,null);
     }
     public FilterWorkspace215(Host h,LutRuntime229 runtime)throws ReflectiveOperationException {
-        this.runtime=runtime;parameters=h.field("U9.S","e");
-        host=h;camStyle=h.type("com.android.camera.features.mode.capture.d");rear=h.type("com.android.camera.features.mode.capture.k");front=h.type("com.android.camera.features.mode.capture.i");rowClass=h.type("U9.S");styleRow=h.type("com.android.camera.features.mode.capture.e");
+        this.runtime=runtime;parameters=h.field(BuildInfo.FILTER_ROW,"e");
+        host=h;camStyle=h.type("com.android.camera.features.mode.capture.d");rear=h.type("com.android.camera.features.mode.capture.k");front=h.type("com.android.camera.features.mode.capture.i");rowClass=h.type(BuildInfo.FILTER_ROW);styleRow=h.type("com.android.camera.features.mode.capture.e");
         global=h.method("com.xiaomi.camera.basic.Global","getContext");provider=h.method("g2.a","e");obtain=h.method("y2.a","a",Class.class);
-        getList=h.method("com.xiaomi.microfilm.vlog.vv.v","getList");rawList=h.field("com.xiaomi.microfilm.vlog.vv.v","mItemList");
-        kind=h.method("U9.a","l");load=h.method(camStyle,"G",int.class);label=h.method("com.android.camera.features.mode.capture.e","z",Context.class);
-        isOriginal=h.method("com.android.camera.features.mode.capture.e","b0");setOrder=h.method(rowClass,"X",int.class);
+        getList=h.method(BuildInfo.FILTER_WORKSPACES,"getList");rawList=h.field(BuildInfo.FILTER_WORKSPACES,"mItemList");
+        kind=h.method("U9.a","l");load=h.method(camStyle,"G",int.class);label=h.method("com.android.camera.features.mode.capture.e",BuildInfo.WS_LABEL_METHOD,Context.class);
+        isOriginal=h.method("com.android.camera.features.mode.capture.e",BuildInfo.WS_ORIGINAL_METHOD);setOrder=h.method(rowClass,BuildInfo.WS_ORDER_METHOD,int.class);
         select=h.method(camStyle,"E",Context.class,int.class,rowClass);
-        identity=h.field(rowClass,"a");order=h.field(rowClass,"K");official=h.field(rowClass,"p");selected=h.field(rowClass,"n");
-        mode=h.field("U9.a","a");markSelected=h.method(rowClass,"W",boolean.class);
-        resume=h.method("U9.M","onResume");fragmentWorkspace=h.field("U9.M","V");fragmentAdapter=h.field("U9.M","Q");notifyAdapter=h.method("androidx.recyclerview.widget.RecyclerView$g","notifyDataSetChanged");
-        globalData=h.method("g2.a","g");cameraFacing=h.method("u2.Y","B");currentMode=h.method("u2.Y","D",int.class);intentType=h.field("u2.Y","u");
-        nativeManager=h.type("com.android.camera.features.mode.capture.a0");gridAdapter=h.field(nativeManager,"n0");gridRows=h.field("com.android.camera.fragment.S","p");gridSelected=h.field("com.android.camera.fragment.S","l");closeGridMenu=h.method("com.android.camera.fragment.S","H");
-        // Internal loading/binding and native management must see every preset,
-        // including hidden ones. No projection can become the master catalog.
-        for(String owner:new String[]{"U9.a",camStyle.getName()})
-            for(Method method:h.type(owner).getDeclaredMethods())
-                if(!java.lang.reflect.Modifier.isAbstract(method.getModifiers())&&
-                   java.util.Arrays.asList("G","C","f","Q","H","I","a","b","add","remove","addUserItem","restoreWorkspace","rollbackData","onCleared").contains(method.getName()))maintenance.add(method);
-        for(String owner:new String[]{"U9.a",camStyle.getName()})
-            for(Method method:h.type(owner).getDeclaredMethods())
-                if(!java.lang.reflect.Modifier.isAbstract(method.getModifiers())&&
-                   java.util.Arrays.asList("g","h","p","s","t","u","c","o","B","E","O").contains(method.getName()))readers.add(method);
-        gridMaintenance.add(h.method(nativeManager,"It",h.type("android.view.View")));
-        gridMaintenance.add(h.method(nativeManager,"Ks",String.class,boolean.class));
-        gridMaintenance.add(h.method(nativeManager,"onPause"));
-        gridMaintenance.add(h.method(nativeManager,"onResume"));
+        identity=h.field(rowClass,"a");order=h.field(rowClass,BuildInfo.FILTER_ORDER);official=h.field(rowClass,"p");selected=h.field(rowClass,"n");
+        mode=h.field("U9.a","a");markSelected=h.method(rowClass,BuildInfo.WS_MARK_METHOD,boolean.class);
+        resume=h.method(BuildInfo.FILTER_PANEL,"onResume");fragmentWorkspace=FilterContract.fieldOfType(h.type(BuildInfo.FILTER_PANEL),h.type("U9.a"));fragmentAdapter=FilterContract.fieldOfType(h.type(BuildInfo.FILTER_PANEL),h.type("U9.b"));notifyAdapter=h.method("androidx.recyclerview.widget.RecyclerView$g","notifyDataSetChanged");
+        globalData=h.method("g2.a","g");cameraFacing=h.method(globalData.getReturnType(),"B");currentMode=h.method(globalData.getReturnType(),"D",int.class);intentType=h.field(globalData.getReturnType(),"u");
+        nativeManager=h.type(BuildInfo.WS_GRID_RESTORE_OWNER);gridAdapter=FilterContract.fieldOfType(nativeManager,h.type(BuildInfo.WS_GRID_ADAPTER));gridRows=h.field(BuildInfo.WS_GRID_ADAPTER,"p");gridSelected=h.field(BuildInfo.WS_GRID_ADAPTER,"l");closeGridMenu=h.method(BuildInfo.WS_GRID_ADAPTER,"H");
+    }
+
+    private void resolveGuards() throws ReflectiveOperationException {
+        // Only the workspace installing the hooks needs the host's complete method catalogue.
+        List<String> writes = java.util.Arrays.asList("G","C","f","Q","H","I","a","b","add","remove","addUserItem","restoreWorkspace","rollbackData","onCleared");
+        List<String> reads = java.util.Arrays.asList("g","h","p","s","t","u","c","o","B","E","O");
+        for (Class<?> owner : new Class<?>[]{host.type("U9.a"), camStyle}) {
+            for (Method method : owner.getDeclaredMethods()) {
+                if (java.lang.reflect.Modifier.isAbstract(method.getModifiers())) continue;
+                if (writes.contains(method.getName())) maintenance.add(method);
+                if (reads.contains(method.getName())) readers.add(method);
+            }
+        }
+        gridMaintenance.add(host.method(nativeManager,BuildInfo.WS_GRID_INIT_METHOD,android.view.View.class));
+        gridMaintenance.add(host.method(nativeManager,BuildInfo.WS_GRID_RESTORE_METHOD,String.class,boolean.class));
+        gridMaintenance.add(host.method(nativeManager,"onPause"));
+        gridMaintenance.add(host.method(nativeManager,"onResume"));
     }
     static Object call(Method m,Object receiver,Object... args) {
         try{return m.invoke(receiver,args);}catch(IllegalAccessException e){throw new IllegalStateException(m.toString(),e);}
@@ -262,6 +267,8 @@ public final class FilterWorkspace215 {
         return cache.visible;
     }
     public void install(){
+        try { resolveGuards(); }
+        catch (ReflectiveOperationException failure) { throw new IllegalStateException("Cannot resolve native workspace guards", failure); }
         HookDiagnostics.hookMethod(currentMode,new StrictHook(100){
             @Override protected void before(MethodHookParam p){
                 // Restoring the photo workspace takes precedence over the active mode.

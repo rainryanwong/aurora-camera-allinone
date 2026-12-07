@@ -38,7 +38,7 @@ public final class LiveMotionModule implements IXposedHookLoadPackage {
                 if (p.hasThrowable()) return;
                 Context context = (Context) p.args[0];
                 PackageInfo info = context.getPackageManager().getPackageInfo(PKG, 0);
-                if (info.getLongVersionCode() != 680017700L) {
+                if (info.getLongVersionCode() != BuildInfo.CAMERA_CODE) {
                     HookDiagnostics.resolving("LiveMotionModule");
                     HookDiagnostics.resolutionFailed(new IllegalStateException("Unsupported camera version " + info.getLongVersionCode()));
                     log("unsupported camera version=" + info.getLongVersionCode());
@@ -61,8 +61,8 @@ public final class LiveMotionModule implements IXposedHookLoadPackage {
         Method entrySupport = entry.getDeclaredMethod("support");
         Method active = master.getDeclaredMethod("onActive");
         Method inactive = master.getDeclaredMethod("onInactive");
-        final Method type = Class.forName("com.android.camera.data.data.i", false, cl)
-                .getDeclaredMethod("B", int.class);
+        final Method type = Class.forName(BuildInfo.MODE_OWNER, false, cl)
+                .getDeclaredMethod(BuildInfo.MODE_METHOD, int.class);
         final CaptureCompletion completionBridge = new CaptureCompletion(cl, master, type);
         // Resolve the entire required contract before installing feature hooks.
         HookDiagnostics.hookMethod(support, new ObservedHook() {
@@ -95,6 +95,7 @@ public final class LiveMotionModule implements IXposedHookLoadPackage {
             }
         });
         completionBridge.install();
+        HookDiagnostics.tryInstall("MasterDirectionPreview", () -> installDirectionPreview(cl, completionBridge));
         HookDiagnostics.tryInstall("MasterVideoWindow", () -> new VideoWindow(cl, completionBridge).install());
         HookDiagnostics.tryInstall("MasterTargetZoom", () -> {
             TargetZoom zoom = new TargetZoom(cl, master, type);
@@ -110,8 +111,35 @@ public final class LiveMotionModule implements IXposedHookLoadPackage {
         });
         HookDiagnostics.tryInstall("MasterAntibanding", () ->
                 new MasterAntibanding(cl, context, master, type).install());
-        log("installed v" + BuildInfo.VERSION + " camera=680017700 device=" + device.getClass().getName()
+        log("installed v" + BuildInfo.VERSION + " camera=" + BuildInfo.CAMERA_CODE + " device=" + device.getClass().getName()
                 + " types=" + profile.keySet() + " lenses=wide,tele,Standalone");
+    }
+
+    private static void installDirectionPreview(ClassLoader cl, CaptureCompletion captures) throws ReflectiveOperationException {
+        Method toggle = Class.forName(BuildInfo.DIRECTION_OWNER, false, cl).getDeclaredMethod(BuildInfo.DIRECTION_METHOD);
+        Method saveRange = Class.forName(BuildInfo.SAVE_RANGE_OWNER, false, cl).getDeclaredMethod(
+                BuildInfo.SAVE_RANGE_METHOD, String.class, String.class, String.class);
+        Class<?> zoom = Class.forName(BuildInfo.PREVIEW_ZOOM_OWNER, false, cl);
+        Method protocol = zoom.getDeclaredMethod(BuildInfo.ZOOM_PROTOCOL);
+        Method setZoom = zoom.getMethod(BuildInfo.PREVIEW_ZOOM_METHOD, float.class, int.class);
+        // The range writer is shared with initialization and the range editor. Only follow a direction click.
+        ThreadLocal<Boolean> switching = new ThreadLocal<>();
+        HookDiagnostics.hookMethod(saveRange, new ObservedHook() {
+            @Override protected void runAfter(MethodHookParam p) throws Throwable {
+                if (switching.get() == null || p.hasThrowable()) return;
+                String range = (String) p.args[2];
+                float start = Float.parseFloat(range.substring(0, range.indexOf(':')));
+                Object controller = protocol.invoke(null);
+                if (controller == null) throw new IllegalStateException("MasterLive zoom controller unavailable");
+                setZoom.invoke(controller, start, 12);
+                captures.directionChanged();
+                log("direction preview range=" + range + " start=" + start);
+            }
+        });
+        HookDiagnostics.hookMethod(toggle, new ObservedHook() {
+            @Override protected void runBefore(MethodHookParam p) { switching.set(true); }
+            @Override protected void runAfter(MethodHookParam p) { switching.remove(); }
+        });
     }
 
     private static Map<String, Object> profile(Class<?> bean) throws ReflectiveOperationException {

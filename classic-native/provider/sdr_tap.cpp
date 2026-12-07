@@ -111,7 +111,7 @@ static bool copy_image(Buffer&in,Buffer&out,unsigned w,unsigned h){
  }
  return true;
 }
-static int process(void*,const RequestPrefix*r){
+static int process_photo(const RequestPrefix*r,bool night){
  if(!r||(r->inputs.size!=1&&r->inputs.size!=2)||r->outputs.size!=1||!r->inputs.begin_node||!r->outputs.begin_node)return -22;
  const auto*in=(const MapNodePrefix*)r->inputs.begin_node;const auto*out=(const MapNodePrefix*)r->outputs.begin_node;
  if(!in->begin||!out->begin)return -22;
@@ -128,10 +128,12 @@ static int process(void*,const RequestPrefix*r){
  const int rotation=integer(find_tag(a.metadata,0x70003));
  const bool can_pair=name[0]&&ts>0&&(rotation==0||rotation==90||rotation==180||rotation==270)&&a.width==4096;
  const bool watermark=integer(find(a.metadata,"com.xiaomi.mivi2.watermarkType"),0)!=0;
- if(integer(find(a.metadata,"com.xiaomi.mivi2.renderType"))>0){
+ const int render=integer(find(a.metadata,"com.xiaomi.mivi2.renderType"));
+ if(render>0){
   // FilterInstance0 has already produced the SDR picture. Forward it byte for byte.
-  if(a.format==AHARDWAREBUFFER_FORMAT_Y8Cb8Cr8_420&&can_pair&&classic_scope_active())
+  const bool paired=a.format==AHARDWAREBUFFER_FORMAT_Y8Cb8Cr8_420&&can_pair&&classic_scope_active()&&
    classic_start_gain_job(name,ts,rotation,input.b,a.height/2,watermark,read_ultra_crop,&a,true);
+  if(night)LOG("night %s stock-filter render=%d gain-job=%d",name,render,paired);
   return aliased||copy_image(input,output,a.width,a.height)?0:-5;
  }
  auto exposure=find(a.metadata,"org.quic.camera2.statsconfigs.AECFrameControl");
@@ -160,15 +162,22 @@ static int process(void*,const RequestPrefix*r){
     if(!AHardwareBuffer_allocate(&d,&scratch.b))target=&scratch;
    }
    if(target->b&&classic_render(input.b,target->b,lux,cct,detected_scene,has_face,zoom)){
-    const bool paired=can_pair&&classic_start_gain_job(name,ts,rotation,input.b,a.height/2,watermark,read_ultra_crop,&a,false);
+    // Night fusion may precede its own geometric and tonal processing. Read the
+    // matching SDR here (after those nodes) rather than the early I2Y output.
+    const bool paired=can_pair&&classic_start_gain_job(name,ts,rotation,input.b,a.height/2,watermark,read_ultra_crop,&a,night);
     if(aliased&&!copy_image(scratch,input,a.width,a.height))return -5;
-    if(!paired)LOG("styled %s, no paired RGB job; using original gain path",name);
+    if(night)LOG("night %s styled size=%ux%u gain-job=%d",name,a.width,a.height,paired);
+    else if(!paired)LOG("styled %s, no paired RGB job; using original gain path",name);
     return 0;
    }
   }
  }
+ if(night)LOG("night %s style unavailable format=%u aec=%zu awb=%zu",name,a.format,
+              static_cast<size_t>(exposure.count),static_cast<size_t>(white.count));
  return aliased||copy_image(input,output,a.width,a.height)?0:-5;
 }
+static int process(void*,const RequestPrefix*r){return process_photo(r,false);}
+static int process_night(void*,const RequestPrefix*r){return process_photo(r,true);}
 static int initialize(void*,void*,void*){return 0;}
 static int zero(void*,void*){return 0;}static int unsupported(void*,void*){return -95;}
 static void noop(void*){}static bool no(void*){return false;}
@@ -177,6 +186,17 @@ static void* plugin_table[]={nullptr,nullptr,(void*)initialize,(void*)zero,(void
 static int version(void*){return 1;}
 static std::string type(void*){return "PluginWraper";}
 static std::string name(){return "com.xiaomi.plugin.auroraclassicnative";}
+static std::string night_name(){return "com.xiaomi.plugin.auroraclassicnight";}
+static void* night_table[sizeof(plugin_table)/sizeof(plugin_table[0])];
+static bool night_enabled(void*,const void* opaque){
+ const auto* m=opaque?*(const void*const*)opaque:nullptr;
+ // This provider is used only between the verified rear-night Filter and
+ // Watermark nodes of the OEM JPEG graph. Some OEM request names omit ".jpg".
+ return classic_scope_active()&&integer(find(m,"com.xiaomi.sessionparams.stylizationType"))==1&&
+        integer(find(m,"com.xiaomi.mivi2.renderType"))>=0;
+}
+static void* night_create(void*){return new(std::nothrow) Object{night_table+2};}
+static void* night_provider[8];
 static void* create(void*){return new(std::nothrow) Object{plugin_table+2};}
 static void* provider_table[]={nullptr,nullptr,(void*)noop,(void*)deleting,(void*)version,(void*)type,(void*)create,(void*)name};
 
@@ -304,6 +324,11 @@ extern "C" __attribute__((visibility("default"))) int connect(void*manager){
   return provider&&add(manager,provider); // add owns the object, including on rejection.
  };
  if(!register_provider(provider_table)){LOG("main style registration failed");return 0;}
+ memcpy(night_table,plugin_table,sizeof(night_table));
+ night_table[4]=(void*)process_night;night_table[10]=(void*)night_enabled;
+ memcpy(night_provider,provider_table,sizeof(night_provider));
+ night_provider[6]=(void*)night_create;night_provider[7]=(void*)night_name;
+ if(!register_provider(night_provider))LOG("rear-night style registration failed");
  void* vendor=dlopen("/odm/lib64/camera/plugins/com.xiaomi.plugin.offlinepostproc.so",RTLD_NOW|RTLD_LOCAL);
  auto factory=vendor?(void**)dlsym(vendor,"_ZTV24ChiOfflinePluginProvider"):nullptr;
  auto methods=vendor?(void**)dlsym(vendor,"_ZTV16ChiOfflinePlugin"):nullptr;

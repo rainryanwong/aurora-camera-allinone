@@ -16,6 +16,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.AtomicFile;
 import android.util.Log;
+import com.aurora.camera.compat.R;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -62,7 +63,7 @@ public final class PreviewNotification extends ContentProvider {
         PendingIntent action = PendingIntent.getBroadcast(context, 0, mark,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_ONE_SHOT);
         Notification notification = new Notification.Builder(context, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_menu_camera)
+                .setSmallIcon(R.drawable.camera_notification)
                 .setContentTitle("预览逐帧诊断")
                 .setContentText("遇到异常时点「标记异常」，随后继续取景几秒")
                 .setContentIntent(action)

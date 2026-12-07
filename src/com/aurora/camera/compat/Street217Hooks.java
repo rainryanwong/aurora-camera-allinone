@@ -27,13 +27,13 @@ public final class Street217Hooks {
     private static final String[] LABELS={"原生","经典街拍","传奇街拍"};
     private Street217Hooks(){}
     public static HookPlan resolve(Host h)throws ReflectiveOperationException {
-        final Method loadDepth = h.method("r2.b0", "o");
-        final Field depth = h.field("r2.b0", "c");
+        final Method loadDepth = h.method(BuildInfo.ST_DEPTH_OWNER, BuildInfo.ST_DEPTH_METHOD);
+        final Field depth = h.field(BuildInfo.ST_DEPTH_OWNER, "c");
         final Method global=h.method("com.xiaomi.camera.basic.Global","getContext");
         final Method settings=h.method("com.android.camera.fragment.settings.CameraAdvancePreferenceFragment","addCurrentPreferences");
         final Method activity=h.method("androidx.fragment.app.Fragment","requireActivity");
         final Method fragmentActivity=h.method("androidx.fragment.app.Fragment","getActivity");
-        final Field fragmentMode=h.field("com.android.camera.fragment.h","mCurrentMode");
+        final Field fragmentMode=h.field(BuildInfo.WS_FRAGMENT,"mCurrentMode");
         final Field group=h.field("com.android.camera.fragment.settings.b","mPreferenceGroup");
         final Method find=h.method("androidx.preference.PreferenceGroup","k0",CharSequence.class),add=h.method("androidx.preference.PreferenceGroup","j0",h.type("androidx.preference.Preference"));
         final Method title=h.method("androidx.preference.Preference","e0",String.class),summary=h.method("androidx.preference.Preference","c0",CharSequence.class),key=h.method("androidx.preference.Preference","a0",String.class);
@@ -46,12 +46,12 @@ public final class Street217Hooks {
         final com.aurora.camera.compat.street.StreetStyle221 streetStyle=new com.aurora.camera.compat.street.StreetStyle221(h);
         final Method layout=h.method("com.android.camera.features.mode.equipstreet.a$a","e",Activity.class);
         final Class<?> rectProtocol=h.type("M6.a");
-        final Field width=h.field("K2.g","g"),height=h.field("K2.g","f");final Method supportedRect=h.method("K2.b","U");
-        final Method init=h.method("q4.u","initView",View.class),animate=h.method("q4.h","provideAnimateElement",int.class,List.class,int.class);
-        final List<Method> updates=Arrays.asList(h.method("q4.u","mo"),h.method("q4.u","Ds"),h.method("q4.u","i7"),h.method("q4.u","rq"),h.method("q4.h","notifyDataChanged",int.class,int.class),h.method("q4.u","onClick",View.class));
+        final Field width=h.field(BuildInfo.ST_DISPLAY,"g"),height=h.field(BuildInfo.ST_DISPLAY,"f");final Method supportedRect=h.method("K2.b","U");
+        final Method init=h.method(BuildInfo.ST_PANEL,"initView",View.class),animate=h.method(BuildInfo.ST_BASE,"provideAnimateElement",int.class,List.class,int.class);
+        final List<Method> updates=Arrays.asList(h.method(BuildInfo.ST_PANEL,BuildInfo.ST_FOCUS_UPDATE_METHOD),h.method(BuildInfo.ST_PANEL,BuildInfo.ST_STYLE_METHOD),h.method(BuildInfo.ST_PANEL,BuildInfo.ST_UPDATE_A_METHOD),h.method(BuildInfo.ST_PANEL,BuildInfo.ST_UPDATE_B_METHOD),h.method(BuildInfo.ST_BASE,"notifyDataChanged",int.class,int.class),h.method(BuildInfo.ST_PANEL,"onClick",View.class));
         // Resolve the Legend adapter's complete host dependency group before installing hooks.
-        h.method("g2.a","a");h.method("Xh.b","x",Class.class);h.method("com.android.camera.data.data.c","getComponentValue",int.class);h.method("r2.b0","isSwitchOn",int.class);h.type("r2.F0");h.method("r2.m","o");h.field("q4.h","t");h.field("q4.h","r");h.field("com.android.camera.ui.EquipStreetBgView","n");
-        for(String field:new String[]{"Q","R","S","T","U"})h.field("q4.u",field);
+        h.method("g2.a","a");h.method("Xh.b","x",Class.class);h.method("com.android.camera.data.data.c","getComponentValue",int.class);h.method(BuildInfo.ST_DEPTH_OWNER,"isSwitchOn",int.class);h.type(BuildInfo.ST_EV);h.method(BuildInfo.NS_ICON_OWNER,BuildInfo.NS_ICON_METHOD);h.field(BuildInfo.ST_BASE,"t");h.field(BuildInfo.ST_BASE,"r");h.field("com.android.camera.ui.EquipStreetBgView","n");
+        for(String field:new String[]{BuildInfo.ST_FOCUS,BuildInfo.ST_EXPOSURE,BuildInfo.ST_FILTER,BuildInfo.ST_CV,BuildInfo.ST_TITLE})h.field(BuildInfo.ST_PANEL,field);
         final Map<Object,WeakReference<View>> roots=new WeakHashMap<>();final Map<Object,WeakReference<LegendStreet217>> legends=new WeakHashMap<>();
         return new HookPlan(){
             private SharedPreferences prefs()throws ReflectiveOperationException {Context c=(Context)global.invoke(null);return c==null?null:c.getSharedPreferences("aurora_street_ui217",0);}
@@ -76,7 +76,7 @@ public final class Street217Hooks {
                     }
                 });
                 HookDiagnostics.hookMethod(settings,new StrictHook(){@Override protected void after(MethodHookParam p)throws Throwable{
-                    if(p.hasThrowable())return;Object screen=group.get(p.thisObject);if(find.invoke(screen,KEY)!=null)return;Object category=find.invoke(screen,"category_advance_setting");
+                    if(p.hasThrowable())return;Object screen=group.get(p.thisObject);if(find.invoke(screen,KEY)!=null)return;Object category=find.invoke(screen,"category_advance_setting");if(category==null)category=screen;
                     Activity owner=(Activity)activity.invoke(p.thisObject);Object row=preference.newInstance(owner,null);persistent.setBoolean(row,false);order.setInt(row,-250);key.invoke(row,KEY);title.invoke(row,"街拍模式UI");summary.invoke(row,LABELS[selection()]);
                     click.set(row,Proxy.newProxyInstance(h.loader,new Class<?>[]{clickType},(proxy,m,args)->{
                         if(m.getDeclaringClass()==Object.class){if(m.getName().equals("hashCode"))return System.identityHashCode(proxy);if(m.getName().equals("equals"))return proxy==args[0];return "AuroraStreetUi217";}
@@ -86,6 +86,38 @@ public final class Street217Hooks {
                         }).setNegativeButton("取消",null).show();return true;
                     }));add.invoke(category,row);
                 }});
+                if (!BuildInfo.LEGACY_CAMERA) HookDiagnostics.tryInstall("StreetMenuBlur", () -> {
+                    Method material=h.method(BuildInfo.ST_MENU_MATERIAL_OWNER,BuildInfo.ST_MENU_MATERIAL_METHOD);
+                    Method fixed=h.method(BuildInfo.ST_MENU_FIXED_OWNER,BuildInfo.ST_MENU_FIXED_METHOD);
+                    ThreadLocal<Boolean> equipmentMenu=new ThreadLocal<>();
+                    HookDiagnostics.Operation routed=HookDiagnostics.operation("街拍 MENU 使用原厂固定模糊材质");
+                    HookDiagnostics.hookMethod(material,new StrictHook(){
+                        @Override protected void before(MethodHookParam p)throws Throwable{
+                            p.setObjectExtra("street.menu.parent",equipmentMenu.get());
+                            equipmentMenu.remove();
+                            if(fragmentMode.getInt(p.thisObject)==229){
+                                int style=modeRouting.selection((Activity)fragmentActivity.invoke(p.thisObject));
+                                if(style==1 || style==2)equipmentMenu.set(true);
+                            }
+                        }
+                        @Override protected void after(MethodHookParam p){
+                            if(p.getObjectExtra("street.menu.parent")!=null)equipmentMenu.set(true);
+                            else equipmentMenu.remove();
+                        }
+                    });
+                    HookDiagnostics.hookMethod(fixed,new StrictHook(){
+                        @Override protected void after(MethodHookParam p){
+                            if(equipmentMenu.get()==null)return;
+                            // The primary menu queries this only after both system blur and glass are available.
+                            equipmentMenu.remove();
+                            if(!p.hasThrowable() && Boolean.FALSE.equals(p.getResult())){
+                                p.setResult(true);
+                                routed.ran();
+                            }
+                        }
+                    });
+                    if(HookDiagnostics.allHooksRegistered())routed.registered();
+                });
                 modeRouting.install();
                 controls.install();
                 streetStyle.install();

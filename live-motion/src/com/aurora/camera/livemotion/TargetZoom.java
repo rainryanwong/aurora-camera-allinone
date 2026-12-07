@@ -23,14 +23,14 @@ final class TargetZoom {
         this.type = type;
         cameraManager = master.getMethod("getCameraManager");
         zoomManager = master.getMethod("getZoomManager");
-        configs = Class.forName("k6.k", false, cl).getMethod("K0");
-        config = LiveMotionModule.field(Class.forName("l9.i0", false, cl), "a");
-        Class<?> values = Class.forName("l9.j0", false, cl);
+        configs = cameraManager.getReturnType().getMethod("K0");
+        config = LiveMotionModule.field(configs.getReturnType(), "a");
+        Class<?> values = Class.forName(BuildInfo.VALUES, false, cl);
         Class<?> caps = Class.forName("l9.g", false, cl);
         deviceZoom = LiveMotionModule.field(values, "d0");
         userZoom = LiveMotionModule.field(values, "K2");
-        transform = Class.forName("W6.d", false, cl).getMethod("lh", float.class);
-        apply = Class.forName("l9.o0", false, cl).getDeclaredMethod("U0",
+        transform = Class.forName(BuildInfo.ZOOM_TRANSFORM_OWNER, false, cl).getMethod(BuildInfo.ZOOM_TRANSFORM_METHOD, float.class);
+        apply = Class.forName(BuildInfo.APPLY_ZOOM_OWNER, false, cl).getDeclaredMethod(BuildInfo.APPLY_ZOOM_METHOD,
                 CaptureRequest.Builder.class, caps, values);
         Class<?> tag = Class.forName("ia.D0", false, cl);
         targetTag = LiveMotionModule.field(Class.forName("ia.A0", true, cl), "F2").get(null);
@@ -38,9 +38,9 @@ final class TargetZoom {
         writeTag = Class.forName("ia.E0", false, cl).getDeclaredMethod("d",
                 CaptureRequest.Builder.class, tag, Object.class, boolean.class);
         supports = caps.getMethod("S0", String.class);
-        shotCamera = LiveMotionModule.field(Class.forName("l9.L0", false, cl), "b");
-        shotConfig = LiveMotionModule.field(Class.forName("l9.y0", false, cl), "E");
-        String[] consumers = { "l9.G0", "l9.R0" };
+        shotCamera = LiveMotionModule.field(Class.forName(BuildInfo.SHOT_BASE, false, cl), "b");
+        shotConfig = LiveMotionModule.field(Class.forName(BuildInfo.PHYSICAL, false, cl), "E");
+        String[] consumers = BuildInfo.CONSUMERS.split(",");
         for (int i = 0; i < consumers.length; i++) {
             Class<?> consumer = Class.forName(consumers[i], false, cl);
             stillApply[i] = consumer.getDeclaredMethod("accept", Object.class);

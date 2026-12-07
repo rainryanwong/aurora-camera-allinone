@@ -18,12 +18,14 @@ public final class M3CaptureSession {
     private final Field cameraEntries;
     private final Field cachedDevice;
 
-    public M3CaptureSession(Host host) throws ReflectiveOperationException {
-        open = host.method("v6.i", "d", int.class, int.class, host.type("io.reactivex.u"), String[].class);
+    public M3CaptureSession(Host host, Method open) throws ReflectiveOperationException {
+        this.open = open;
         cameraDevices = host.method("ii.e", "e");
         cameraEntries = host.field("ii.a$b", "b");
         cachedDevice = host.field("ii.a$a", "g");
     }
+
+    public Class<?> deviceType() { return cachedDevice.getType(); }
 
     public void markPhotoCapture(Object device) {
         XposedHelpers.setAdditionalInstanceField(device, PHOTO_CAPTURED, Boolean.TRUE);

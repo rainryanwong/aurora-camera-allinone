@@ -2,6 +2,7 @@ package com.aurora.camera.compat.street;
 
 import com.aurora.camera.diagnostics.HookDiagnostics;
 
+import com.aurora.camera.compat.BuildInfo;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.StrictHook;
 import java.lang.reflect.Field;
@@ -21,11 +22,11 @@ public final class StreetControls220 {
     private final Map<Object,String> normalized=Collections.synchronizedMap(new WeakHashMap<>());
     public StreetControls220(Host h)throws ReflectiveOperationException {
         equipment=h.type("com.android.camera.features.mode.equipstreet.a");
-        top=h.method("y3.d","e");extra=h.method(equipment,"l");build=h.method("X9.w5","E",int.class);itemId=h.field("b5.i","c");
-        migrate=h.method("u2.y","T",int.class,ArrayList.class);editor=h.method("u2.y","Y",ArrayList.class,boolean.class);componentMode=h.field("com.android.camera.data.data.c","mCurrentMode");
+        top=h.method(BuildInfo.AM_BASE,"e");extra=h.method(equipment,"l");build=h.method(BuildInfo.AM_ITEM_OWNER,BuildInfo.AM_ITEM_METHOD,int.class);itemId=h.field(BuildInfo.AM_ITEM_TYPE,"c");
+        migrate=h.method(BuildInfo.NS_EDITOR_OWNER,"T",int.class,ArrayList.class);editor=h.method(BuildInfo.NS_EDITOR_OWNER,"Y",ArrayList.class,boolean.class);componentMode=h.field("com.android.camera.data.data.c","mCurrentMode");
         ratioItems=h.method("r2.T","getItems");ratioValue=h.method("r2.T","getComponentValue",int.class);itemValue=h.field("com.android.camera.data.data.d","r");
         ratioDefault=h.method("r2.T","getDefaultValue",int.class);
-        data=h.method("g2.a","g");mode=h.method("u2.Y","D",int.class);intent=h.field("u2.Y","u");
+        data=h.method("g2.a","g");mode=h.method(BuildInfo.AM_PREFS,"D",int.class);intent=h.field(BuildInfo.AM_PREFS,"u");
     }
     public static boolean supportedRatio(String value){return "4x3".equals(value)||"3x2".equals(value)||"1x1".equals(value);}
     private int current()throws Exception {Object state=data.invoke(null);return (Integer)mode.invoke(state,intent.getInt(state));}

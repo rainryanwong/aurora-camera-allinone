@@ -7,39 +7,48 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import com.aurora.camera.compat.BuildInfo;
 
 /** Four accepted AuroraBottomEv helpers, calling the original component/factory. */
 public final class BottomEvPort {
     public final Class<?> modeUi,modeProtocol,entry;
     public final Method apply,menu,click,factory,peY;
     private final Method family,evX,evU,prefs,L,R,repo,get,blocked,module,J1,Z,y;
+    private final Field clickVariant;
+    private final int variant = Integer.parseInt(BuildInfo.BOTTOM_EV_VARIANT);
+    private final int alternatives = Integer.parseInt(BuildInfo.BOTTOM_EV_ALTERNATIVES);
     private final Field lambdaCase,currentMode,context,kind,tip;
 
     public BottomEvPort(Host host)throws ReflectiveOperationException {
-        modeUi=host.type("y3.d");modeProtocol=host.type("y3.t");entry=host.type("Z4.a");
-        apply=host.method("M9.f","apply",Object.class);menu=host.method(modeUi,"k");
-        click=host.method("com.android.camera.features.mode.capture.c1","onClick",host.type("android.view.View"));
-        factory=host.method("com.android.camera.features.mode.capture.e1","a",host.type("android.content.Context"),int.class);
-        peY=host.method("Pe.b","Y");family=host.method("com.android.camera.module.c0","l",int.class);
-        evX=host.method("r2.F0","x",int.class);evU=host.method("r2.F0","u",int.class);
-        prefs=host.method("g2.a","g");L=host.method("u2.Y","L");R=host.method("u2.Y","R");
+        boolean legacy = BuildInfo.LEGACY_CAMERA;
+        String ev = legacy ? "r2.F0" : "r2.E0";
+        modeUi=host.type(legacy ? "y3.d" : "y3.e");modeProtocol=host.type("y3.t");entry=host.type("Z4.a");
+        apply=host.method(BuildInfo.BOTTOM_EV_LIST_OWNER,BuildInfo.BOTTOM_EV_LIST_METHOD,Object.class);menu=host.method(modeUi,"k");
+        click=host.method(BuildInfo.BOTTOM_EV_CLICK,"onClick",host.type("android.view.View"));
+        factory=host.method(BuildInfo.BOTTOM_EV_FACTORY_OWNER,BuildInfo.BOTTOM_EV_FACTORY_METHOD,host.type("android.content.Context"),int.class);
+        peY=host.method("Pe.b","Y");family=host.method(BuildInfo.FV_MODE_OWNER,"l",int.class);
+        evX=host.method(ev,"x",int.class);evU=legacy ? host.method(ev,"u",int.class) : null;
+        prefs=host.method("g2.a","g");L=host.method(prefs.getReturnType(),"L");R=host.method(prefs.getReturnType(),"R");
         repo=host.method("g2.a","a");get=host.method("Xh.b","x",Class.class);
-        blocked=host.method("r2.F0","t",int.class);module=host.method("y3.s","getModuleId");
-        J1=host.method("com.android.camera.data.data.i","J1");Z=host.method("com.android.camera.data.data.x","Z");y=host.method("K2.g","y");
-        lambdaCase=host.field("M9.f","a");currentMode=host.field("com.android.camera.module.c0","a");
+        blocked=host.method(ev,"t",int.class);module=host.method("y3.s","getModuleId");
+        J1=host.method(legacy ? "com.android.camera.data.data.i" : "com.android.camera.data.data.g","J1");Z=host.method(legacy ? "com.android.camera.data.data.x" : "com.android.camera.data.data.v","Z");y=host.method(legacy ? "K2.g" : "K2.f","y");
+        clickVariant=variant<0 ? null : host.field(BuildInfo.BOTTOM_EV_CLICK,"a");
+        lambdaCase=host.field(BuildInfo.BOTTOM_EV_LIST_OWNER,"a");currentMode=host.field(BuildInfo.FV_MODE_OWNER,"a");
         context=host.field(modeUi,"a");kind=host.field(entry,"e");tip=host.field("b5.i","c");
         if(menu.getReturnType()!=ArrayList.class||factory.getReturnType()!=host.type("Z4.c")
                 ||lambdaCase.getType()!=int.class||currentMode.getType()!=int.class
                 ||kind.getType()!=int.class||tip.getType()!=int.class)
             throw new NoSuchMethodException("BottomEV table/factory/item contract");
-        for(Method value:new Method[]{peY,family,evX,evU,L,R,blocked,J1,Z,y})if(value.getReturnType()!=boolean.class)
+        for(Method value:new Method[]{peY,family,evX,evU,L,R,blocked,J1,Z,y})if(value!=null && value.getReturnType()!=boolean.class)
             throw new NoSuchMethodException("BottomEV boolean contract "+value);
     }
 
     public boolean owns(int mode)throws Throwable {
         if(!(Boolean)call(family,null,mode)&&mode!=163&&mode!=162&&mode!=175&&mode!=171&&mode!=173
                 &&mode!=256&&mode!=232&&mode!=227&&mode!=228)return false;
-        return (Boolean)call((Boolean)call(peY,null)?evX:evU,null,mode);
+        if ((Boolean)call(peY,null)) return (Boolean)call(evX,null,mode);
+        if (evU!=null) return (Boolean)call(evU,null,mode);
+        return currentMode.getInt(null)!=168 && mode!=229 && (Boolean)call(evX,null,mode);
     }
     public boolean available(int mode)throws Throwable {
         if(!owns(mode))return false;
@@ -48,11 +57,12 @@ public final class BottomEvPort {
         return ev!=null&&!(Boolean)call(blocked,ev,mode);
     }
     public boolean modeUiLambda(Object lambda,Object argument)throws IllegalAccessException {
-        // The actual packed-switch has exactly seven alternatives, values0..6.
+        // Only the default mode-provider branch returns the bottom toolbar.
         int branch=lambdaCase.getInt(lambda);
-        return (branch<0||branch>=7)&&modeProtocol.isInstance(argument);
+        return (branch<0||branch>=alternatives)&&modeProtocol.isInstance(argument);
     }
-    public boolean clickAllowed()throws Throwable {
+    public boolean clickAllowed(Object listener)throws Throwable {
+        if (clickVariant!=null && clickVariant.getInt(listener)!=variant) return true;
         if((Boolean)call(peY,null))return true;
         return available(currentMode.getInt(null))&&(Boolean)call(J1,null)
                 &&!(Boolean)call(Z,null)&&!(Boolean)call(y,null);

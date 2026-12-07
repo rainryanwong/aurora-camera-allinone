@@ -80,10 +80,10 @@ public final class LutPage229 {
         void restoreAction(LinearLayout parent){
             Object preference=XposedHelpers.newInstance(hostType("miuix.preference.TextPreference"),owner,null);
             XposedHelpers.callMethod(preference,"a0","aurora_restore_bundled_filters257");XposedHelpers.callMethod(preference,"e0","恢复模块内置所有滤镜");XposedHelpers.callMethod(preference,"c0","补回已删除的内置滤镜，并恢复默认状态");XposedHelpers.setBooleanField(preference,"t",false);
-            LayoutInflater inflater=LayoutInflater.from(owner);View row=inflater.inflate((Integer)XposedHelpers.getObjectField(preference,"V"),parent,false);
-            ViewGroup widget=row.findViewById(android.R.id.widget_frame);int widgetLayout=(Integer)XposedHelpers.getObjectField(preference,"W");
+            LayoutInflater inflater=LayoutInflater.from(owner);View row=inflater.inflate((Integer)XposedHelpers.getObjectField(preference,BuildInfo.WS_PREF_LAYOUT),parent,false);
+            ViewGroup widget=row.findViewById(android.R.id.widget_frame);int widgetLayout=(Integer)XposedHelpers.getObjectField(preference,BuildInfo.WS_PREF_WIDGET);
             if(widget!=null&&widgetLayout!=0)inflater.inflate(widgetLayout,widget);
-            XposedHelpers.callMethod(preference,"D",XposedHelpers.newInstance(hostType("androidx.preference.l"),row));
+            XposedHelpers.callMethod(preference,BuildInfo.WS_PREF_BIND_METHOD,XposedHelpers.newInstance(hostType("androidx.preference.l"),row));
             row.setOnClickListener(view->confirmRestore());parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
         }
         void show(){if(!render())return;dialog.show();FullScreenPage220.apply(dialog.getWindow(),root,background,dark);}

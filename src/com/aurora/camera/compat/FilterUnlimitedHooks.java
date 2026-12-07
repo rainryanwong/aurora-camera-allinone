@@ -5,6 +5,7 @@ import com.aurora.camera.diagnostics.HookDiagnostics;
 import android.view.View;
 import com.aurora.camera.compat.filter.FilterDisplay;
 import com.aurora.camera.compat.filter.FilterSelectionNotifier;
+import com.aurora.camera.compat.filter.RecipeCatalog219;
 import de.robv.android.xposed.XposedHelpers;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
@@ -34,16 +35,17 @@ public final class FilterUnlimitedHooks {
             @Override public String id() { return "filter-unlimited"; }
 
             @Override public void install() {
+                if (!BuildInfo.LEGACY_CAMERA) installImportChoiceGate(host);
                 HookDiagnostics.hookMethod(access.capacity, new StrictHook() {
                     @Override protected void before(MethodHookParam param) {
-                        param.setResult(Integer.MAX_VALUE);
+                        param.setResult(RecipeCatalog219.MAX_USER_RECIPES);
                     }
                 });
                 HookDiagnostics.hookMethod(access.capacityHint, new StrictHook() {
                     @Override protected void before(MethodHookParam param) {
                         int capacity = (Integer) call(access.capacity, param.thisObject);
                         param.setResult(call(access.fragmentString, param.thisObject,
-                                0x7f1415fd, new Object[] {capacity}));
+                                Integer.parseInt(BuildInfo.FILTER_HINT_ID), new Object[] {capacity}));
                     }
                 });
                 for (Method comparator : access.comparators) {
@@ -147,6 +149,39 @@ public final class FilterUnlimitedHooks {
         };
     }
 
+    private static void installImportChoiceGate(Host host) {
+        try {
+            Class<?> panel = host.type("com.android.camera.features.mode.capture.f");
+            Class<?> listener = host.type("U9.q");
+            Field owner = field(host, listener, "a", panel);
+            Method count = method(host, panel.getName(), "jt", int.class, false);
+            Method click = method(host, listener.getName(), "onClick", void.class, false,
+                    android.content.DialogInterface.class, int.class);
+            final ThreadLocal<Object> pendingCount = new ThreadLocal<>();
+            HookDiagnostics.hookMethod(count, new StrictHook() {
+                @Override protected void after(MethodHookParam param) {
+                    if (pendingCount.get() != param.thisObject) return;
+                    pendingCount.remove();
+                    // Only the dialog's first count is compared with an inlined 15.
+                    // Import and save subsequently use the actual count and capacity.
+                    if (!param.hasThrowable() && (Integer) param.getResult() < RecipeCatalog219.MAX_USER_RECIPES) {
+                        param.setResult(0);
+                    }
+                }
+            });
+            HookDiagnostics.hookMethod(click, new StrictHook() {
+                @Override protected void before(MethodHookParam param) {
+                    pendingCount.set(read(owner, param.thisObject));
+                }
+                @Override protected void after(MethodHookParam param) {
+                    pendingCount.remove();
+                }
+            });
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("Cannot resolve the stock filter import dialog", failure);
+        }
+    }
+
     private static final class RestoreCapture {
         final Object owner;
         final int mode;
@@ -182,18 +217,18 @@ public final class FilterUnlimitedHooks {
 
         Access(Host host) throws ReflectiveOperationException {
             Class<?> base = host.type("U9.a");
-            Class<?> row = host.type("U9.S");
+            Class<?> row = host.type(BuildInfo.FILTER_ROW);
             Class<?> effectRow = host.type("com.android.camera.features.mode.capture.e");
-            Class<?> owner = host.type("U9.M");
+            Class<?> owner = host.type(BuildInfo.FILTER_PANEL);
             Class<?> adapter = host.type("U9.b");
-            Class<?> workspaces = host.type("com.xiaomi.microfilm.vlog.vv.v");
+            Class<?> workspaces = host.type(BuildInfo.FILTER_WORKSPACES);
             Class<?> binding = host.type("com.android.camera.data.data.d");
             Class<?> fragment = host.type("androidx.fragment.app.Fragment");
             Class<?> recycler = host.type("androidx.recyclerview.widget.RecyclerView");
             Class<?> recyclerAdapter = host.type("androidx.recyclerview.widget.RecyclerView$g");
-            Class<?> feedbackType = host.type("Rr.d");
+            Class<?> feedbackType = host.type(BuildInfo.FILTER_VIBRATOR_OWNER);
             camStyle = host.type("com.android.camera.features.mode.capture.d");
-            selectionComponent = host.type("r2.Z0");
+            selectionComponent = host.type(BuildInfo.FILTER_SELECTED_OWNER);
             if (!base.isAssignableFrom(camStyle) || !row.isAssignableFrom(effectRow)
                     || !View.class.isAssignableFrom(recycler)) {
                 throw new NoSuchFieldException("Filter host inheritance contract");
@@ -203,9 +238,9 @@ public final class FilterUnlimitedHooks {
             rowSource = field(host, row, "k", String.class);
             rowStyle = field(host, row, "H", String.class);
             rowSavedStyle = field(host, row, "s", String.class);
-            rowBinding = field(host, effectRow, "M", binding);
+            rowBinding = FilterContract.fieldOfType(effectRow, binding);
             rowVersion = field(host, row, "d", int.class);
-            rowOrder = field(host, row, "K", int.class);
+            rowOrder = field(host, row, BuildInfo.FILTER_ORDER, int.class);
             rowOfficial = field(host, row, "p", boolean.class);
             rowSelected = field(host, row, "n", boolean.class);
             rowCurrent = field(host, row, "e", HashMap.class);
@@ -213,11 +248,11 @@ public final class FilterUnlimitedHooks {
             boundValue = field(host, binding, "r", String.class);
             workspaceMode = field(host, base, "a", int.class);
             itemList = field(host, workspaces, "mItemList", List.class);
-            ownerView = field(host, owner, "O", recycler);
-            ownerAdapter = field(host, owner, "Q", adapter);
-            ownerWorkspace = field(host, owner, "V", base);
-            capacity = method(host, "com.android.camera.features.mode.capture.f", "Zs", int.class, false);
-            capacityHint = method(host, "com.android.camera.features.mode.capture.f", "gt", String.class, false);
+            ownerView = FilterContract.fieldOfType(owner, recycler);
+            ownerAdapter = FilterContract.fieldOfType(owner, adapter);
+            ownerWorkspace = FilterContract.fieldOfType(owner, base);
+            capacity = method(host, "com.android.camera.features.mode.capture.f", BuildInfo.FILTER_LIMIT_METHOD, int.class, false);
+            capacityHint = method(host, "com.android.camera.features.mode.capture.f", BuildInfo.FILTER_HINT_METHOD, String.class, false);
             fragmentString = method(host, fragment.getName(), "getString", String.class, false,
                     int.class, Object[].class);
             beginLoad = method(host, camStyle.getName(), "G", void.class, false, int.class);
@@ -227,19 +262,19 @@ public final class FilterUnlimitedHooks {
             remove = method(host, base.getName(), "H", void.class, false, row);
             findIdentity = method(host, base.getName(), "s", row, false, String.class);
             findPosition = method(host, base.getName(), "B", int.class, false, row);
-            selectionNotify = method(host, owner.getName(), "St", void.class, false, int.class, int.class);
+            selectionNotify = method(host, owner.getName(), BuildInfo.FILTER_NOTIFY_METHOD, void.class, false, int.class, int.class);
             restore = method(host, base.getName(), "restoreWorkspace", boolean.class, false, int.class);
-            parseRow = method(host, row.getName(), "N", row, true,
+            parseRow = method(host, row.getName(), BuildInfo.FILTER_PARSE_METHOD, row, true,
                     int.class, String.class, Class.class, String.class);
             getList = method(host, workspaces.getName(), "getList", List.class, false);
-            repository = method(host, "g2.a", "a", host.type("r2.n1"), true);
+            repository = host.method("g2.a", "a");
             repositoryGet = method(host, "Xh.b", "x", Object.class, false, Class.class);
             componentGet = method(host, "com.android.camera.data.data.c", "getComponentValue",
                     String.class, false, int.class);
             componentSet = method(host, "com.android.camera.data.data.c", "setComponentValue",
                     void.class, false, int.class, String.class);
-            feedbackInstance = method(host, feedbackType.getName(), "a", feedbackType, true);
-            feedback = method(host, feedbackType.getName(), "r", void.class, false);
+            feedbackInstance = method(host, feedbackType.getName(), BuildInfo.FILTER_VIBRATOR_METHOD, feedbackType, true);
+            feedback = method(host, feedbackType.getName(), BuildInfo.FILTER_FEEDBACK_METHOD, void.class, false);
             adapterCount = method(host, recyclerAdapter.getName(), "getItemCount", int.class, false);
             adapterNotify = method(host, recyclerAdapter.getName(), "notifyItemChanged", void.class, false,
                     int.class, Object.class);

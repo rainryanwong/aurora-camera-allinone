@@ -30,10 +30,10 @@ final class DirectorDisplay implements HookPlan {
     private static final int AUDIO_TYPE_TITLE = 3810;
     private static final int ADD_PANEL = 2;
     private static final int DISMISS_ON_BACK = 6;
-    private static final int SHUTTER_BUTTON = 0x7f0b0a06;
-    private static final int FILTER_THUMBNAIL = 0x7f0b0393;
-    private static final int FILTER_INDICATOR = 0x7f0b0395;
-    private static final int FILTER_LIST = 0x7f0b06f5;
+    private static final int SHUTTER_BUTTON = Integer.parseInt(BuildInfo.DIRECTOR_SHUTTER_ID);
+    private static final int FILTER_THUMBNAIL = Integer.parseInt(BuildInfo.DIRECTOR_FILTER_THUMB_ID);
+    private static final int FILTER_INDICATOR = Integer.parseInt(BuildInfo.DIRECTOR_FILTER_INDICATOR_ID);
+    private static final int FILTER_LIST = Integer.parseInt(BuildInfo.DIRECTOR_FILTER_LIST_ID);
 
     private final Method dispatch;
     private final Method currentMode;
@@ -92,60 +92,60 @@ final class DirectorDisplay implements HookPlan {
     private WeakReference<Object> openWheel = new WeakReference<>(null);
 
     private DirectorDisplay(Host host) throws ReflectiveOperationException {
-        dispatch = host.method("r6.W", "q", int.class, int.class);
-        currentMode = host.method("r6.W", "Jc");
+        dispatch = host.method(BuildInfo.DIRECTOR_DISPLAY_DISPATCH_OWNER, BuildInfo.DIRECTOR_DISPLAY_DISPATCH_METHOD, int.class, int.class);
+        currentMode = host.method(BuildInfo.DIRECTOR_DISPLAY_MODE_OWNER, BuildInfo.DIRECTOR_DISPLAY_MODE_METHOD);
         featureUi = host.method("R6.j0", "a");
         containsPanel = host.method("R6.j0", "e", int.class, int.class);
         changePanel = host.method("R6.j0", "h", int.class, int.class, int.class);
-        filterCreated = host.method("com.android.camera.fragment.u0", "onViewCreated",
+        filterCreated = host.method(BuildInfo.DIRECTOR_FILTER_TEXT_OWNER, "onViewCreated",
                 View.class, Bundle.class);
         Class<?> exclusion = host.type("Y1.b");
-        configureExclusion = host.method("com.xiaomi.camera.base.ui.fragments.d",
+        configureExclusion = host.method(host.type(BuildInfo.DIRECTOR_FRAGMENT).getSuperclass(),
                 "configFragmentData", exclusion);
         excludeContainer = host.method(exclusion, "a", int.class, int[].class);
-        filterLayout = host.method("com.android.camera.fragment.u0", "updateView", View.class, Bundle.class);
-        dismissFilter = host.method("com.android.camera.fragment.u", "onBackEvent", int.class);
-        audioExclusionChanged = host.method("F4.i", "onExclusionCallback", boolean.class);
-        removeBottomTitle = host.method("com.android.camera.fragment.u", "qs", host.type("R6.j0"), int.class);
-        audioTypePanel = host.type("F4.k");
-        showCloudFilterTitle = host.method("com.android.camera.fragment.u0", "Cs", int.class);
+        filterLayout = host.method(BuildInfo.DIRECTOR_FILTER_TEXT_OWNER, "updateView", View.class, Bundle.class);
+        dismissFilter = host.method(BuildInfo.DIRECTOR_FILTER_REMOVE_TITLE_OWNER, "onBackEvent", int.class);
+        audioExclusionChanged = host.method(BuildInfo.DIRECTOR_AUDIO_PANEL_OWNER, "onExclusionCallback", boolean.class);
+        removeBottomTitle = host.method(BuildInfo.DIRECTOR_FILTER_REMOVE_TITLE_OWNER, BuildInfo.DIRECTOR_FILTER_REMOVE_TITLE_METHOD, host.type("R6.j0"), int.class);
+        audioTypePanel = host.type(BuildInfo.DIRECTOR_AUDIO_TYPE);
+        showCloudFilterTitle = host.method(BuildInfo.DIRECTOR_FILTER_TEXT_OWNER, BuildInfo.DIRECTOR_FILTER_TEXT_METHOD, int.class);
         filterItems = host.method("r2.a", "getItems");
         alerts = host.method("R6.m1", "a");
-        updateAlerts = host.method("R6.m1", "a3");
-        alertFragment = host.method("X9.R0", "M");
-        layoutControls = host.method("z4.n", "b", int.class, boolean.class);
+        updateAlerts = host.method("R6.m1", BuildInfo.DIRECTOR_PORTRAIT_ALERT_METHOD);
+        alertFragment = host.method(BuildInfo.DIRECTOR_ALERT_FRAGMENT_OWNER, BuildInfo.DIRECTOR_ALERT_FRAGMENT_METHOD);
+        layoutControls = host.method(BuildInfo.DIRECTOR_CONTROL_CLASS, "b", int.class, boolean.class);
         topMenu = host.method("R6.s1", "a");
-        menuShowing = host.method("R6.s1", "Th");
-        menuExclusionChanged = host.method("p5.W", "onExclusionCallback", boolean.class);
+        menuShowing = host.method("R6.s1", BuildInfo.DIRECTOR_MENU_SHOWING_METHOD);
+        menuExclusionChanged = host.method(BuildInfo.DIRECTOR_MENU_SHOWING_OWNER, "onExclusionCallback", boolean.class);
         containerState = host.method("R6.j0", "m", int.class, int.class);
         zoomToggle = host.method("W6.e", "a");
-        showZoomToggle = host.method("H4.p0", "S0");
+        showZoomToggle = host.method(BuildInfo.DIRECTOR_SHOW_ZOOM_OWNER, BuildInfo.DIRECTOR_SHOW_ZOOM_METHOD);
         showLensView = host.method("T1.b", "e", View.class);
-        minimalDisplay = host.method("com.android.camera.data.data.F", "N");
-        layoutZoom = host.method("H4.p0", "Rs", int.class);
-        animateRecordingZoomPosition = host.method("H4.p0", "T8", boolean.class);
+        minimalDisplay = host.method(BuildInfo.DIRECTOR_SIMPLE_DISPLAY_OWNER, BuildInfo.DIRECTOR_SIMPLE_DISPLAY_METHOD);
+        layoutZoom = host.method(BuildInfo.DIRECTOR_ZOOM_LAYOUT_OWNER, BuildInfo.DIRECTOR_ZOOM_LAYOUT_METHOD, int.class);
+        animateRecordingZoomPosition = host.method(BuildInfo.DIRECTOR_ZOOM_ANIMATE_OWNER, BuildInfo.DIRECTOR_ZOOM_ANIMATE_METHOD, boolean.class);
         bindZoomButtons = host.method("com.android.camera.ui.zoom.ZoomRatioToggleView", "M",
                 int.class, int.class, boolean.class, boolean.class);
-        resetZoomBar = host.method("H4.p0", "Ts");
-        rotateZoom = host.method("H4.p0", "provideRotateItem", List.class, int.class);
+        resetZoomBar = host.method(BuildInfo.DIRECTOR_ZOOM_RESET_OWNER, BuildInfo.DIRECTOR_ZOOM_RESET_METHOD);
+        rotateZoom = host.method(BuildInfo.DIRECTOR_SHOW_ZOOM_OWNER, "provideRotateItem", List.class, int.class);
         showWheel = host.method("H4.J", "provideAnimateElement", int.class, List.class, int.class);
-        hideWheel = host.method("H4.J", "ys", int.class, boolean.class, boolean.class);
+        hideWheel = host.method(BuildInfo.DIRECTOR_HIDE_WHEEL_OWNER, BuildInfo.DIRECTOR_HIDE_WHEEL_METHOD, int.class, boolean.class, boolean.class);
         fragmentView = host.method("androidx.fragment.app.Fragment", "getView");
-        landscape = host.method("com.android.camera.fragment.h", "isLandScape");
+        landscape = host.method(BuildInfo.DIRECTOR_FRAGMENT, "isLandScape");
         vertical = host.method("K2.b", "W");
-        fragmentMode = host.field("com.android.camera.fragment.h", "mCurrentMode");
-        filterComponent = host.field("com.android.camera.fragment.u0", "r");
-        filterTitle = host.field("com.android.camera.fragment.u0", "l");
+        fragmentMode = host.field(BuildInfo.DIRECTOR_FRAGMENT, "mCurrentMode");
+        filterComponent = host.field(BuildInfo.DIRECTOR_FILTER_TEXT_OWNER, "r");
+        filterTitle = host.field(BuildInfo.DIRECTOR_FILTER_TEXT_OWNER, "l");
         cloudFilterInfo = host.field("com.android.camera.data.data.d", "a");
         localFilterTitleId = host.field("com.android.camera.data.data.d", "l");
         localFilterTitle = host.field("com.android.camera.data.data.d", "o");
-        zoomBar = host.field("H4.p0", "b");
-        lensToggle = host.field("H4.p0", "j");
-        lensToggleState = host.field("H4.p0", "k");
+        zoomBar = host.field(BuildInfo.DIRECTOR_SHOW_ZOOM_OWNER, "b");
+        lensToggle = host.field(BuildInfo.DIRECTOR_SHOW_ZOOM_OWNER, "j");
+        lensToggleState = host.field(BuildInfo.DIRECTOR_SHOW_ZOOM_OWNER, "k");
         wheelOpen = host.field("H4.J", "s");
-        monitorModel = host.field("X9.i", "T1");
-        standardMonitor = host.field("z4.n", "c");
-        landscapeMonitor = host.field("z4.n", "d");
+        monitorModel = host.field(BuildInfo.DIRECTOR_PORTRAIT_ALERT_OWNER, BuildInfo.DIRECTOR_ALERT_CONTROLS);
+        standardMonitor = host.field(BuildInfo.DIRECTOR_CONTROL_CLASS, "c");
+        landscapeMonitor = host.field(BuildInfo.DIRECTOR_CONTROL_CLASS, "d");
         filterCards = DirectorFilterCards.prepare(host);
     }
 

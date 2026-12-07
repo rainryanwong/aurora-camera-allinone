@@ -12,10 +12,12 @@ public final class NightVideoHooks {
         Method supported = host.method("com.android.camera.features.mode.night.video.NightVideoModuleEntry", "support");
         Field device = host.field("Pe.b$b", "a");
         Field profile = host.field("Pe.b", "e");
-        Method nightVideo = host.method(profile.getType(), "S5");
+        Method nightVideo = host.method(profile.getType(), BuildInfo.IMAGE_NIGHT_VIDEO_PROFILE_METHOD);
+        NightVideoTransition transition=BuildInfo.LEGACY_CAMERA?null:new NightVideoTransition(host);
         return new HookPlan() {
             @Override public String id() { return "night-video"; }
             @Override public void install() {
+                if(transition!=null)transition.install();
                 HookDiagnostics.hookMethod(supported, new StrictHook() {
                     @Override protected void after(MethodHookParam p) throws ReflectiveOperationException {
                         // The port enables the night photo entry independently of the donor's t4 flag.

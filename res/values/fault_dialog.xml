@@ -1,0 +1,10 @@
+<resources>
+<style name="Cam18FaultDialog" parent="@android:style/Theme.Material.Light.Dialog.NoActionBar">
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:backgroundDimAmount">0.35</item>
+    <item name="android:windowMinWidthMinor">0dp</item>
+    <item name="android:windowMinWidthMajor">0dp</item>
+</style>
+<color name="fault_card">#FFFFFF</color><color name="fault_text">#151515</color><color name="fault_sub">#595959</color><color name="fault_secondary">#EFEFF2</color>
+</resources>

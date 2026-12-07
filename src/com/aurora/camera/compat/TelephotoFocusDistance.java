@@ -6,10 +6,15 @@ import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Matrix;
+import android.graphics.RectF;
 import android.graphics.Rect;
 import android.hardware.camera2.CaptureResult;
 import android.util.TypedValue;
 import android.view.View;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
+import android.view.HapticFeedbackConstants;
 import android.widget.FrameLayout;
 import com.aurora.camera.diagnostics.HookDiagnostics;
 import com.aurora.camera.diagnostics.ObservedHook;
@@ -23,9 +28,6 @@ final class TelephotoFocusDistance implements HookPlan {
     private static final String ANCHOR = "pref_camera_near_range_fallback_key";
     private static final String OVERLAY = "aurora.focus-distance-75mm";
     private static final String HAS_READING = OVERLAY + ".reading";
-    private static final int PREVIEW_SURFACE_LAYOUT = 0x7f0b08df;
-    private static final int ZOOM_BACKGROUND = 0x7f060c5f;
-    private static final int LEICA_RED = 0x7f0601c0;
     private static final int MASTER_LIVE = 231;
     private static final int SAT_TELE = 3;
     private static final int SAT_ULTRA_TELE = 4;
@@ -41,10 +43,10 @@ final class TelephotoFocusDistance implements HookPlan {
     TelephotoFocusDistance(Host host) throws ReflectiveOperationException {
         options = new Options229(host);
         photoModule = host.type("com.android.camera.module.Camera2Module");
-        Class<?> module = host.type("com.android.camera.module.u");
+        Class<?> module = photoModule.getMethod("onPreviewMetaDataUpdate", CaptureResult.class).getDeclaringClass();
         settings = host.method("com.android.camera.fragment.settings.common.AutoFallbackFragment",
                 "registerPreferenceListener");
-        layout = host.method("com.android.camera.Camera", "Yr");
+        layout = host.method(BuildInfo.PREVIEW_LAYOUT_OWNER, BuildInfo.PREVIEW_LAYOUT_METHOD);
         preview = host.method(module, "onPreviewMetaDataUpdate", CaptureResult.class);
         inactive = host.method(module, "onInactive");
         activity = host.method(module, "getActivity");
@@ -55,10 +57,10 @@ final class TelephotoFocusDistance implements HookPlan {
         previewRect = host.method(moduleState.getReturnType(), "v");
         appState = host.method(module, "getAppStateMgr");
         orientation = host.field("k6.a", "b");
-        cameras = host.method("v6.f", "R");
-        teleId = host.method("v6.f", "q");
-        ultraTeleId = host.method("v6.f", "K");
-        satMaster = host.method("l9.p0", "e", CaptureResult.class);
+        cameras = host.method(BuildInfo.LENS_PROVIDER_OWNER, BuildInfo.LENS_PROVIDER_METHOD);
+        teleId = host.method(BuildInfo.LENS_PROVIDER_OWNER, "q");
+        ultraTeleId = host.method(BuildInfo.LONG_TELE_OWNER, BuildInfo.LONG_TELE_METHOD);
+        satMaster = host.method(BuildInfo.SAT_MASTER_OWNER, BuildInfo.SAT_MASTER_METHOD, CaptureResult.class);
     }
 
     @Override public String id() { return "focus-distance-75mm"; }
@@ -71,14 +73,16 @@ final class TelephotoFocusDistance implements HookPlan {
                 Object group = XposedHelpers.getObjectField(fragment, "mPreferenceGroup");
                 String anchor = XposedHelpers.callMethod(group, "k0", ANCHOR) == null ? null : ANCHOR;
                 options.addSwitch(fragment, KEY, "中长焦镜头对焦距离",
-                        "开启后，普通拍照模式下，取景框将展示中长焦镜头的最近对焦距离。", anchor, null);
+                        "普通拍照时显示中长焦镜头的对焦距离。长按距离标签可拖动，松手后记住位置。", anchor, null);
             }
         });
         HookDiagnostics.hookMethod(layout, new ObservedHook() {
             @Override protected void runAfter(MethodHookParam param) {
                 if (param.hasThrowable()) return;
                 Activity camera = (Activity) param.thisObject;
-                FrameLayout surface = camera.findViewById(PREVIEW_SURFACE_LAYOUT);
+                FrameLayout surface = camera.findViewById(camera.getResources().getIdentifier("preview_surface_layout", "id", camera.getPackageName()));
+                DistanceView previous = (DistanceView) XposedHelpers.getAdditionalInstanceField(camera, OVERLAY);
+                if (previous != null && previous.getParent() == surface) return;
                 DistanceView view = new DistanceView(camera);
                 surface.addView(view, new FrameLayout.LayoutParams(-1, -1));
                 XposedHelpers.setAdditionalInstanceField(camera, OVERLAY, view);
@@ -167,16 +171,32 @@ final class TelephotoFocusDistance implements HookPlan {
         private final float padX, padY;
         private final int nearColor;
         private volatile Reading reading;
+        private final RectF pill = new RectF();
+        private final Rect drawnRect = new Rect();
+        private final Matrix touchRotation = new Matrix();
+        private final float[] point = new float[2];
+        private static final String X = "aurora_focus_distance_x", Y = "aurora_focus_distance_y";
+        private int degrees, slop;
+        private float positionX, positionY, downX, downY, gripX, gripY, spanX, spanY, minX, minY;
+        private boolean tracking, dragging, moved;
+        private final Runnable startDrag = () -> {
+            if (!tracking || reading == null || !enabled()) return;
+            dragging = true;
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        };
 
         DistanceView(Context context) {
             super(context);
             preferences = context.getSharedPreferences(Options229.PREFERENCES, Context.MODE_PRIVATE);
             float density = getResources().getDisplayMetrics().density;
+            positionX = preferences.getFloat(X, -1f);
+            positionY = preferences.getFloat(Y, -1f);
+            slop = ViewConfiguration.get(context).getScaledTouchSlop();
             inset = 12 * density;
             padX = 10 * density;
             padY = 4 * density;
-            background.setColor(context.getColor(ZOOM_BACKGROUND));
-            nearColor = context.getColor(LEICA_RED);
+            background.setColor(context.getColor(context.getResources().getIdentifier("zoom_ratio_toggle_view_bg_color", "color", context.getPackageName())));
+            nearColor = context.getColor(context.getResources().getIdentifier("leica_red", "color", context.getPackageName()));
             paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
                     13, getResources().getDisplayMetrics()));
             paint.setShadowLayer(inset / 4, 0, 1, Color.BLACK);
@@ -203,7 +223,17 @@ final class TelephotoFocusDistance implements HookPlan {
 
         @Override protected void onDraw(Canvas canvas) {
             Reading current = reading;
-            if (current == null || !enabled()) return;
+            if (current == null || !enabled()) {
+                pill.setEmpty();
+                cancelDrag();
+                return;
+            }
+            if (!drawnRect.equals(current.rect) || degrees != current.degrees) {
+                cancelDrag();
+                drawnRect.set(current.rect);
+                degrees = current.degrees;
+                touchRotation.setRotate(degrees);
+            }
             Rect rect = current.rect;
             boolean landscape = current.degrees % 180 != 0;
             float width = landscape ? rect.height() : rect.width();
@@ -212,8 +242,13 @@ final class TelephotoFocusDistance implements HookPlan {
             String label = "对焦距离（cm）：" + value;
             float pillWidth = paint.measureText(label) + 2 * padX;
             float pillHeight = paint.descent() - paint.ascent() + 2 * padY;
-            float left = landscape ? -width / 2 + inset : width / 2 - inset - pillWidth;
-            float top = -height / 2 + inset;
+            minX = -width / 2 + inset;
+            minY = -height / 2 + inset;
+            spanX = Math.max(0, width - pillWidth - 2 * inset);
+            spanY = Math.max(0, height - pillHeight - 2 * inset);
+            float left = minX + spanX * (positionX < 0 ? (landscape ? 0 : 1) : positionX);
+            float top = minY + spanY * (positionY < 0 ? 0 : positionY);
+            pill.set(left, top, left + pillWidth, top + pillHeight);
             float radius = pillHeight / 2;
             canvas.save();
             canvas.clipRect(rect);
@@ -223,6 +258,71 @@ final class TelephotoFocusDistance implements HookPlan {
             paint.setColor(current.near ? nearColor : Color.WHITE);
             canvas.drawText(label, left + padX, top + padY - paint.ascent(), paint);
             canvas.restore();
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            point[0] = event.getX() - drawnRect.exactCenterX();
+            point[1] = event.getY() - drawnRect.exactCenterY();
+            touchRotation.mapPoints(point);
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (reading == null || !enabled() || !pill.contains(point[0], point[1])) return false;
+                    downX = point[0];
+                    downY = point[1];
+                    gripX = downX - pill.left;
+                    gripY = downY - pill.top;
+                    tracking = true;
+                    postDelayed(startDrag, ViewConfiguration.getLongPressTimeout());
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (!tracking) return false;
+                    if (dragging) {
+                        moveToPointer();
+                        moved = true;
+                        invalidate();
+                    } else if (Math.hypot(point[0] - downX, point[1] - downY) > slop) {
+                        removeCallbacks(startDrag);
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if (!tracking) return false;
+                    if (dragging && moved && reading != null && enabled()) {
+                        moveToPointer();
+                        preferences.edit().putFloat(X, positionX).putFloat(Y, positionY).apply();
+                        moved = false;
+                    }
+                    cancelDrag();
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    cancelDrag();
+                    return true;
+                default:
+                    return tracking;
+            }
+        }
+
+        private void moveToPointer() {
+            positionX = spanX == 0 ? 0 : Math.max(0, Math.min(1, (point[0] - gripX - minX) / spanX));
+            positionY = spanY == 0 ? 0 : Math.max(0, Math.min(1, (point[1] - gripY - minY) / spanY));
+        }
+
+        private void cancelDrag() {
+            if (!tracking) return;
+            removeCallbacks(startDrag);
+            tracking = false;
+            dragging = false;
+            if (moved) {
+                positionX = preferences.getFloat(X, -1f);
+                positionY = preferences.getFloat(Y, -1f);
+                moved = false;
+                invalidate();
+            }
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            cancelDrag();
+            super.onDetachedFromWindow();
         }
     }
 

@@ -1,5 +1,7 @@
 package com.aurora.camera.compat.watermark;
 
+import com.aurora.camera.compat.BuildInfo;
+
 import com.aurora.camera.diagnostics.HookDiagnostics;
 
 import android.content.Context;
@@ -39,11 +41,11 @@ public final class WatermarkVariants219 {
         context=h.method("com.xiaomi.camera.basic.Global","getContext");identity=h.field("Pe.b$b","a");logo=h.method("Pe.b","z");model=h.method("Pe.b","A");
         parser=h.method(item,"q");translator=h.method(item,"L");root=h.field(item,"a");itemLazy=h.field(item,"f");userApplied=h.field(item,"j");
         lazyValue=h.field("gv.n","b");lazyMonitor=h.field("gv.n","c");
-        parserConstructor=config.getDeclaredConstructor(Path.class,String.class,h.type("Gg.W"));parserConstructor.setAccessible(true);
+        parserConstructor=config.getDeclaredConstructor(Path.class,String.class,h.type(BuildInfo.WM_PARSER_CONFIG));parserConstructor.setAccessible(true);
         applyUser=h.method(item,"l0",item,Context.class);mix=h.method(item,"J0",String.class,String.class,boolean.class);
         preview=h.method(item,"c",android.app.Application.class,android.graphics.Bitmap.class,h.type("qs.b"),int.class);publish=h.method(item,"n0");
         parse=h.method("ps.a$a","invoke");parseOwner=h.field("ps.a$a","a");parserPath=h.field(config,"b");
-        read=h.method("rv.j","x",File.class,Charset.class);layout=h.field(config,"j");counters=h.field(config,"l");
+        read=h.method(BuildInfo.WM_READ_OWNER,BuildInfo.WM_READ_METHOD,File.class,Charset.class);layout=h.field(config,"j");counters=h.field(config,"l");
         state=new Field[]{h.field(config,"n"),h.field(config,"o"),h.field(config,"p"),h.field(config,"q")};
         if(itemLazy.getType()!=h.type("gv.n")||lazyValue.getType()!=Object.class||userApplied.getType()!=boolean.class||parse.getReturnType()!=Object.class)throw new NoSuchFieldException("Watermark variant host contract");
     }

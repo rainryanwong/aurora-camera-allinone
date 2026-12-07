@@ -1,4 +1,7 @@
 from pathlib import Path
+import argparse
+import re
+import uuid
 import hashlib
 import json
 import os
@@ -12,13 +15,12 @@ BT = Path('D:/DevTools/AndroidSdk/build-tools/37.0.0')
 SDK = Path('D:/DevTools/AndroidSdk/platforms/android-37.0/android.jar')
 STUBS = ROOT / 'api-stubs'
 KEY = Path(os.environ.get('AURORA_LSP_KEYSTORE', 'D:/cam18pm/m3-port/m3-v16-probe-debug.jks'))
-BASE = Path('D:/cam18pm/analysis/watermark-topbar-perf-20261111/static/camera1770.apk')
-BASE_SHA = 'e25b1ed5581baddd4e1d7f1ae60c1e0f1b1251645df5ba90dfbb9c42953b4a07'
-VERSION = '0.5.5'
-VERSION_CODE = 110
-WORK = ROOT / 'build-v055'
+DEFAULT_CAMERA = Path("D:/cam18pm/inputs/madrid-OS4.0.31.0.XEOCNXM/MiuiCamera.apk")
+VERSION = "0.5.10"
+VERSION_CODE = 115
+WORK = ROOT / "build" / uuid.uuid4().hex
 OUT = ROOT / f'release/6.8Cam-LiveMotion-{VERSION}.apk'
-SOURCES = list((ROOT/'src').rglob('*.java')) + list(
+SOURCES = list((ROOT/'src/com/aurora/camera/livemotion').rglob('*.java')) + list(
     (ROOT.parent/'src/com/aurora/camera/diagnostics').glob('*.java'))
 
 def sha(p):
@@ -35,20 +37,35 @@ def run(*args):
     return p.stdout.decode('utf-8', errors='replace')
 
 def main():
-    assert sha(BASE) == BASE_SHA, 'Camera input identity changed'
-    WORK.mkdir(exist_ok=True)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--camera-apk", type=Path, default=DEFAULT_CAMERA)
+    camera = parser.parse_args().camera_apk.resolve()
+    WORK.mkdir(parents=True)
+    identity = run(BT/'aapt.exe', 'dump', 'badging', camera)
+    match = re.match(r"package: name='com.android.camera' versionCode='(\d+)' versionName='([^']+)'", identity)
+    if not match:
+        raise ValueError("Expected a stock com.android.camera APK")
+    camera_code, camera_version = match.groups()
+    resolver = WORK/'resolver'
+    resolver.mkdir()
+    run(JAVA/'javac.exe', '-encoding', 'UTF-8', '-d', resolver,
+        ROOT.parent/'src/com/aurora/camera/compat/editor/abi250/Dex250.java',
+        ROOT.parent/'tools/CameraRoleBindings.java', ROOT/'LiveBindings.java')
+    roles = dict(line.split('\t', 1) for line in run(
+        JAVA/'java.exe', '-cp', resolver, 'LiveBindings', camera).splitlines())
+    constants = ''.join(f'static final String {key} = {json.dumps(value)};\n' for key, value in roles.items())
     OUT.parent.mkdir(exist_ok=True)
     (WORK/'build.log').write_bytes(b'')
     tree = WORK/'package'
     for d in [tree/'res/values', tree/'assets', WORK/'classes', WORK/'dex']:
         d.mkdir(parents=True, exist_ok=True)
-    manifest = f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.aurora.camera.livemotion" android:versionCode="{VERSION_CODE}" android:versionName="{VERSION}"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35"/><application android:label="6.8Cam实况运镜" android:allowBackup="false" android:hasCode="true"><meta-data android:name="xposedmodule" android:value="true"/><meta-data android:name="xposeddescription" android:value="Aurora 6.8.001770 独立运镜适配"/><meta-data android:name="xposedminversion" android:value="82"/><meta-data android:name="xposedscope" android:resource="@array/xposed_scope"/></application></manifest>'''
+    manifest = f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.aurora.camera.livemotion" android:versionCode="{VERSION_CODE}" android:versionName="{VERSION}"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35"/><application android:label="6.8Cam实况运镜" android:allowBackup="false" android:hasCode="true"><meta-data android:name="xposedmodule" android:value="true"/><meta-data android:name="xposeddescription" android:value="Aurora {camera_version} 独立运镜适配"/><meta-data android:name="xposedminversion" android:value="82"/><meta-data android:name="xposedscope" android:resource="@array/xposed_scope"/></application></manifest>'''
     (tree/'AndroidManifest.xml').write_text(manifest, encoding='utf-8')
     (tree/'res/values/arrays.xml').write_text('<resources><string-array name="xposed_scope"><item>com.android.camera</item></string-array></resources>', encoding='utf-8')
     (tree/'assets/xposed_init').write_text('com.aurora.camera.livemotion.LiveMotionModule\n', encoding='utf-8')
     version_source = WORK/'BuildInfo.java'
     version_source.write_text(
-        f'package com.aurora.camera.livemotion; final class BuildInfo {{ static final String VERSION = "{VERSION}"; }}\n',
+        f'package com.aurora.camera.livemotion; final class BuildInfo {{ static final String VERSION = "{VERSION}"; static final long CAMERA_CODE = {camera_code}L; {constants} }}\n',
         encoding='utf-8')
     files = SOURCES + list(STUBS.rglob('*.java')) + [version_source]
     run(JAVA/'javac.exe', '--release', '8', '-encoding', 'UTF-8', '-cp', SDK, '-d', WORK/'classes', *files)
@@ -79,12 +96,13 @@ def main():
     assert 'uses-permission:' not in badging
     result = dict(apk=str(OUT), sha256=sha(OUT), size=OUT.stat().st_size,
                   package='com.aurora.camera.livemotion', version=VERSION, version_code=VERSION_CODE,
-                  original_module_sha256=sha(ROOT/'inputs/Phoenix-Q0Fix-8.10-a810.apk'),
-                  camera=str(BASE), camera_sha256=BASE_SHA,
+                  roles=roles, camera_version=camera_version, camera_code=int(camera_code),
+                  camera=str(camera), camera_sha256=sha(camera),
                   scope=['com.android.camera'], config_types=['2', '3', '0'],
                   signatures_verified=True, alignment_verified=True, zip_verified=True,
                   installed=False, runtime_verified=False,
                   source_files={str(p.relative_to(ROOT.parent)): sha(p) for p in SOURCES})
+    OUT.with_suffix('.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 if __name__ == '__main__': main()

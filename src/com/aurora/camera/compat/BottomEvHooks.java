@@ -28,7 +28,7 @@ public final class BottomEvHooks {
                     if(!p.hasThrowable())port.withoutOldTip(p.getResult(),p.thisObject);
                 }});
                 HookDiagnostics.hookMethod(port.click,new Hook(){@Override void before(MethodHookParam p)throws Throwable{
-                    if(!port.clickAllowed())p.setResult(null);
+                    if(!port.clickAllowed(p.thisObject))p.setResult(null);
                 }});
                 HookDiagnostics.hookMethod(port.factory,new Hook(){
                     @Override void before(MethodHookParam p)throws Throwable{

@@ -25,12 +25,6 @@ import java.util.Optional;
 final class MoreModeEntry implements HookPlan {
     private static final int DIRECTOR_MODE = 164;
     private static final int DIRECTOR_DISPLAY_MODE = 517;
-    private static final int RECORDING_TIMER_ID = 0x7f0b0672; // ll_alert_recording_time_view
-    private static final int COMMON_TOP_ALERT_LAYOUT = 0x7f0e01bf; // f6o
-    private static final int GRAPH_CONTAINER = 0x7f0b0902; // pro_parameter_graph_container
-    private static final int LIGHT_GRAPH_ROOT = 0x7f0b0905; // pro_parameter_light_graph_root_container
-    private static final int AUDIO_GRAPH_CONTAINER = 0x7f0b0901; // pro_parameter_audio_graph_container
-    private static final int WAVEFORM_TEXTURE = 0x7f0b073f; // mishot_gl_textureview
     private static final int PHOTO_MODE = 163;
     private static final int CLONE_CAPTURE_MODE = 185;
     private static final int CLONE_GALLERY_MODE = 210;
@@ -53,12 +47,12 @@ final class MoreModeEntry implements HookPlan {
     static HookPlan mirror(Host host) throws ReflectiveOperationException {
         String prefix = "com.android.camera.features.mode.cosmeticmirror.CosmeticMirrorModule";
         Method support = host.method(prefix + "Entry", "support");
-        Method operatingMode = host.method("E3.s", "i", host.type("y3.w"));
-        Method readImage = host.method("Tu.E$b", "onImageAvailable", ImageReader.class);
-        Class<?> previewSaver = host.type("com.android.camera.module.e0");
-        Method savePixels = host.method(previewSaver, "c", byte[].class, int.class, int.class,
+        Method operatingMode = host.method(BuildInfo.MIRROR_SESSION_OWNER, BuildInfo.MIRROR_SESSION_METHOD, host.type(BuildInfo.MIRROR_SESSION_ARG));
+        Method readImage = host.method(BuildInfo.MIRROR_READER_OWNER, BuildInfo.MIRROR_READER_METHOD, ImageReader.class);
+        Class<?> previewSaver = host.type(BuildInfo.MIRROR_SAVE_OWNER);
+        Method savePixels = host.method(previewSaver, BuildInfo.MIRROR_SAVE_METHOD, byte[].class, int.class, int.class,
                 int.class, ColorSpace.class);
-        Field mirrorOwner = host.field(previewSaver, "f");
+        Field mirrorOwner = host.field(previewSaver, BuildInfo.MIRROR_FIELD);
         ThreadLocal<Boolean> fromTenBitBuffer = new ThreadLocal<>();
         return new MoreModeEntry(support, () -> {
             // Aurora's 0x900a path requires a still stream, but the mirror uses only preview.
@@ -97,13 +91,13 @@ final class MoreModeEntry implements HookPlan {
 
     static HookPlan director(Host host) throws ReflectiveOperationException {
         Method support = host.method("com.android.camera.features.mode.cinemaster.CinemasterModuleEntry", "support");
-        Method savedTopBar = host.method("u2.y", "W", int.class);
+        Method savedTopBar = host.method(BuildInfo.DIRECTOR_MENU_OWNER, BuildInfo.DIRECTOR_MENU_METHOD, int.class);
         Method directorTopItems = host.method("C3.b", "e");
         Field itemGravity = host.field("b5.i", "a");
         Field itemId = host.field("b5.i", "c");
-        Method selectedMode = host.method("u2.Y", "D", int.class);
-        Field intentType = host.field("u2.Y", "u");
-        Field activeMode = host.field("com.android.camera.module.c0", "a");
+        Method selectedMode = host.method(BuildInfo.DIRECTOR_SELECTED_OWNER, BuildInfo.DIRECTOR_SELECTED_METHOD, int.class);
+        Field intentType = host.field(BuildInfo.DIRECTOR_SELECTED_OWNER, "u");
+        Field activeMode = host.field(BuildInfo.DIRECTOR_MODE_CLASS, "a");
         Method initManualScale = host.method("R4.a", "P");
         Method initApertureScale = host.method("da.a", "t", Context.class);
         Method initZoomScale = host.method("com.android.camera2.compat.theme.custom.mm.zoom.b", "t", Context.class);
@@ -111,15 +105,15 @@ final class MoreModeEntry implements HookPlan {
         Class<?> scaleAdapter = host.type("com.android.camera2.compat.theme.custom.mm.zoom.a$b");
         Field scaleTick = host.field(scaleAdapter, "Y");
         Field scaleMajorTick = host.field(scaleAdapter, "Z");
-        Method directorControlsLayout = host.method("z4.n", "b", int.class, boolean.class);
-        Method refreshDirectorControl = host.method("z4.n", "c", int.class);
-        Field directorControls = host.field("z4.n", "b");
+        Method directorControlsLayout = host.method(BuildInfo.DIRECTOR_CONTROL_CLASS, "b", int.class, boolean.class);
+        Method refreshDirectorControl = host.method(BuildInfo.DIRECTOR_CONTROL_CLASS, "c", int.class);
+        Field directorControls = host.field(BuildInfo.DIRECTOR_CONTROL_CLASS, "b");
         Class<?> flashConfig = host.type("r2.w");
         Class<?> iconBuilder = host.type("b5.j$a");
-        Method buildFlashIcon = host.method("r9.o", "l", iconBuilder, flashConfig, int.class);
+        Method buildFlashIcon = host.method(BuildInfo.DIRECTOR_FLASH_OWNER, BuildInfo.DIRECTOR_FLASH_METHOD, iconBuilder, flashConfig, int.class);
         Method flashDrawable = host.method(flashConfig, "E", int.class);
         Field staticIcon = host.field(iconBuilder, "a");
-        Method initAlerts = host.method("X9.i", "initView", View.class);
+        Method initAlerts = host.method(BuildInfo.DIRECTOR_ALERT_OWNER, BuildInfo.DIRECTOR_ALERT_METHOD, View.class);
         return new MoreModeEntry(support, () -> {
             HookDiagnostics.hookMethod(savedTopBar, new StrictHook() {
                 @Override protected void before(MethodHookParam param) {
@@ -219,23 +213,23 @@ final class MoreModeEntry implements HookPlan {
                 @Override protected void before(MethodHookParam param) {
                     ViewGroup layout = (ViewGroup) param.args[0];
                     ViewGroup common = (ViewGroup) LayoutInflater.from(layout.getContext())
-                            .inflate(COMMON_TOP_ALERT_LAYOUT, layout, false);
+                            .inflate(Integer.parseInt(BuildInfo.DIRECTOR_ALERT_LAYOUT), layout, false);
 
-                    // Supply the inherited alert widgets from the matching 1770 layout.
-                    View timer = detach(common, RECORDING_TIMER_ID);
-                    int timerPosition = layout.indexOfChild(layout.findViewById(RECORDING_TIMER_ID));
+                    // Supply the inherited alert widgets from the host’s own common top-alert layout.
+                    View timer = detach(common, DirectorResources.id(layout, "ll_alert_recording_time_view"));
+                    int timerPosition = layout.indexOfChild(layout.findViewById(DirectorResources.id(layout, "ll_alert_recording_time_view")));
                     layout.removeViewAt(timerPosition);
                     layout.addView(timer, timerPosition);
 
-                    ViewGroup graphs = (ViewGroup) detach(common, GRAPH_CONTAINER);
-                    detach(layout, LIGHT_GRAPH_ROOT);
-                    detach(graphs, WAVEFORM_TEXTURE);
-                    detach(graphs, AUDIO_GRAPH_CONTAINER);
-                    graphs.addView(detach(layout, AUDIO_GRAPH_CONTAINER), 0);
+                    ViewGroup graphs = (ViewGroup) detach(common, DirectorResources.id(layout, "pro_parameter_graph_container"));
+                    detach(layout, DirectorResources.id(layout, "pro_parameter_light_graph_root_container"));
+                    detach(graphs, DirectorResources.id(layout, "mishot_gl_textureview"));
+                    detach(graphs, DirectorResources.id(layout, "pro_parameter_audio_graph_container"));
+                    graphs.addView(detach(layout, DirectorResources.id(layout, "pro_parameter_audio_graph_container")), 0);
 
                     // The director draws its own light graph. Keep the inherited graph available
                     // by ID for the shared alert code without attaching it to the visible layout.
-                    View inheritedLightGraph = detach(graphs, LIGHT_GRAPH_ROOT);
+                    View inheritedLightGraph = detach(graphs, DirectorResources.id(layout, "pro_parameter_light_graph_root_container"));
                     FrameLayout hiddenLightGraph = new FrameLayout(layout.getContext());
                     hiddenLightGraph.setVisibility(View.GONE);
                     hiddenLightGraph.addView(inheritedLightGraph, new FrameLayout.LayoutParams(
@@ -259,7 +253,7 @@ final class MoreModeEntry implements HookPlan {
         Class<?> cloneProcess = host.type("com.android.camera.fragment.clone.b");
         Method animateMode = host.method(cloneProcess, "provideAnimateElement", int.class, List.class, int.class);
         Method fragmentId = host.method(cloneProcess, "getFragmentId");
-        Field fragmentMode = host.field("com.android.camera.fragment.h", "mCurrentMode");
+        Field fragmentMode = host.field(cloneProcess.getSuperclass(), "mCurrentMode");
         Method featureUi = host.method("R6.j0", "a");
         Method operateContainer = host.method("R6.j0", "d", int.class, int.class, int.class);
         Method openAsset = AssetManager.class.getDeclaredMethod("open", String.class);

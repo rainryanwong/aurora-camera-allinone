@@ -2,7 +2,7 @@ package com.aurora.camera.compat;
 
 import com.aurora.camera.diagnostics.HookDiagnostics;
 
-import android.content.Context;
+import java.util.Arrays;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -12,14 +12,13 @@ public final class PhotoQualityHooks {
     private PhotoQualityHooks() {}
 
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
-        final Class<?> preference = host.type("com.android.camera.fragment.settings.h");
-        final Method factory = host.method("com.android.camera.fragment.settings.g", "b", String.class);
-        final Method context = host.method("com.xiaomi.camera.basic.Global", "getContext");
-        final Method encodingQuality = host.method("com.android.camera.data.data.i", "t");
-        final Method repository = host.method("g2.a", "a");
-        final Method readString = host.method("Xh.a", "m", String.class, String.class);
-        Class<?> quality = host.type("E1.F3");
-        if (encodingQuality.getReturnType() != quality || !quality.isEnum())
+        final Method factory = host.method(BuildInfo.FACTORY_OWNER, BuildInfo.FACTORY_METHOD, String.class);
+        final Class<?> preference = factory.getReturnType();
+        final Method encodingQuality = host.method(BuildInfo.QUALITY_OWNER, BuildInfo.QUALITY_METHOD);
+        final Method repository = host.method(BuildInfo.REPOSITORY_OWNER, BuildInfo.REPOSITORY_METHOD);
+        final Method readString = host.method(BuildInfo.GETTER_OWNER, BuildInfo.GETTER_METHOD, String.class, String.class);
+        Class<?> quality = encodingQuality.getReturnType();
+        if (!quality.isEnum() || readString.getReturnType() != String.class)
             throw new NoSuchMethodException("Unexpected photo quality result");
         @SuppressWarnings({"unchecked","rawtypes"})
         final Object superQuality = Enum.valueOf((Class) quality, "SUPER");
@@ -35,10 +34,9 @@ public final class PhotoQualityHooks {
         final Constructor<?> copy = preference.getDeclaredConstructor(String.class,
                 String[].class, String[].class, String[].class, String.class,
                 boolean.class, int.class, String.class,
-                host.type("com.android.camera.fragment.settings.i"));
+                listener.getType());
         copy.setAccessible(true);
-        if (factory.getReturnType() != preference || context.getReturnType() != Context.class
-                || entries.getType() != String[].class || values.getType() != String[].class)
+        if (entries.getType() != String[].class || values.getType() != String[].class)
             throw new NoSuchMethodException("F10 preference factory/value contract");
         return new HookPlan() {
             public String id() { return "F10.photo-quality-super"; }
@@ -55,12 +53,11 @@ public final class PhotoQualityHooks {
                     @Override protected void after(MethodHookParam p) throws Throwable {
                         if (p.hasThrowable() || !"pref_camera_jpegquality_key".equals(p.args[0])) return;
                         Object original = p.getResult();
-                        Context app = (Context) context.invoke(null);
-                        // Version-local resource used by the accepted Smali patch for value "super".
-                        String superValue = app.getString(0x7f140eab);
+                        String[] savedValues = (String[]) values.get(original);
+                        if (Arrays.asList(savedValues).contains("super")) return;
                         p.setResult(copy.newInstance(key.get(original),
                                 prepend("超高", (String[]) entries.get(original)),
-                                prepend(superValue, (String[]) values.get(original)),
+                                prepend("super", savedValues),
                                 descriptions.get(original), defaultValue.get(original),
                                 enabled.getBoolean(original), title.getInt(original),
                                 summary.get(original), listener.get(original)));

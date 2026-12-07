@@ -28,15 +28,18 @@ public final class Sound211Hooks {
         final Field group=h.field("com.android.camera.fragment.settings.b","mPreferenceGroup");
         final Method find=h.method("androidx.preference.PreferenceGroup","k0",CharSequence.class);
         final Method text=h.method("miuix.preference.TextPreference","k0",String.class);
-        final Method asset=h.method("E1.g4","e",String.class),decode=h.method("E1.g4","j",InputStream.class);
-        final Method resource=h.method("E1.g4","f",int.class);
-        final Field filenames=h.field("E1.g4","n");
-        final Field[] nativeSets={h.field("E1.g4","j"),h.field("E1.g4","k"),h.field("E1.g4","l"),h.field("E1.g4","m")};
+        final String player = BuildInfo.LEGACY_CAMERA ? "E1.g4" : "E1.q4";
+        final String module = BuildInfo.LEGACY_CAMERA ? "com.android.camera.module.u" : "com.android.camera.module.v";
+        final Method asset=h.method(player,"e",String.class),decode=h.method(player,"j",InputStream.class);
+        final Method resource=h.method(player,"f",int.class);
+        final Field filenames=h.field(player,"n");
+        final Field[] nativeSets={h.field(player,"j"),h.field(player,"k"),h.field(player,"l"),h.field(player,"m")};
         final Method global=h.method("com.xiaomi.camera.basic.Global","getContext");
         final Field profile=h.field("Pe.b","e"),singleton=h.field("Pe.b$b","a");
-        final Method resourcePlayer=h.method(profile.getType(),"r2");
-        final Method play=h.method("com.android.camera.module.u","playCameraSound",int.class);
-        final Method moduleIndex=h.method("com.android.camera.module.u","getModuleIndex");
+        final Method resourcePlayer = BuildInfo.LEGACY_CAMERA
+                ? h.method(profile.getType(), "r2") : h.method("Pe.b", "s2");
+        final Method play=h.method(module,"playCameraSound",int.class);
+        final Method moduleIndex=h.method(module,"getModuleIndex");
         row.setAccessible(true);
         return new HookPlan(){
             public String id(){return "211.phoenix-shutter-sounds";}
@@ -96,7 +99,7 @@ public final class Sound211Hooks {
                         if(event<0)throw new IllegalArgumentException("Unknown stock sound event: "+suffix);
                         int base=(Integer)defaults.invoke(null);
                         if(base<0||base>=((List<?>)catalog.invoke(null)).size())throw new IllegalStateException("Stock default sound index");
-                        if(base<4&&(Boolean)resourcePlayer.invoke(profile.get(singleton.get(null)))){
+                        if(base<4&&(Boolean)resourcePlayer.invoke(BuildInfo.LEGACY_CAMERA ? profile.get(singleton.get(null)) : singleton.get(null))){
                             p.setResult(resource.invoke(null,((int[])nativeSets[base].get(null))[event]));
                         }else{
                             Object baseline=((List<?>)catalog.invoke(null)).get(base);

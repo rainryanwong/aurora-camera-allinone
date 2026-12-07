@@ -23,41 +23,36 @@ public final class Metering253Hooks {
     }
 
     public static HookPlan resolve(final Host host) throws ReflectiveOperationException {
-        final Class<?> meterType = host.type("r2.G");
+        boolean legacy = BuildInfo.LEGACY_CAMERA;
+        final Class<?> meterType = host.type(BuildInfo.METER_COMPONENT);
         final Method support = host.method(meterType, "isSupportMode", int.class);
         final Method size = host.method(meterType, "getSize");
         final Method value = host.method(meterType, "getComponentValue", int.class);
         final Method repository = host.method("g2.a", "a");
         final Method lookup = host.method("Xh.b", "x", Class.class);
         final Method global = host.method("g2.a", "g");
-        final Field globalState = host.field("u2.Y", "u");
-        final Method globalMode = host.method("u2.Y", "D", int.class);
-        final Method selected = host.method("com.android.camera.data.data.i", "v");
-        final Method nativeRequest = host.method("l9.o0", "X",
-                CaptureRequest.Builder.class, host.type("l9.j0"));
-        final Field requestMode = host.field("l9.j0", "K3");
-        final Field requestMeter = host.field("l9.j0", "L0");
-        final Field cameraConfig = host.field("l9.y0", "E");
-        final Field configValues = host.field("l9.i0", "a");
-        final Method capture = host.method("l9.y0", "D1", int.class, CaptureRequest.Builder.class);
-        final Method record = host.method("l9.y0", "O1", CaptureRequest.Builder.class);
-        final Method factory = host.method("X9.w5", "E", int.class);
+        final Field globalState = host.field(global.getReturnType(), "u");
+        final Method globalMode = host.method(global.getReturnType(), "D", int.class);
+        final Method selected = host.method(BuildInfo.METER_SELECTION_OWNER, BuildInfo.METER_SELECTION_METHOD);
+        final Method nativeRequest = host.method(legacy ? "l9.o0" : "l9.p0", "X",
+                CaptureRequest.Builder.class, host.type(legacy ? "l9.j0" : "l9.m0"));
+        final Field requestMode = host.field(legacy ? "l9.j0" : "l9.m0", "K3");
+        final Field requestMeter = host.field(legacy ? "l9.j0" : "l9.m0", "L0");
+        final Field cameraConfig = host.field(BuildInfo.NEAR_SET_OWNER, "E");
+        final Field configValues = host.field(cameraConfig.getType(), "a");
+        final Method capture = host.method(BuildInfo.NEAR_SET_OWNER, "D1", int.class, CaptureRequest.Builder.class);
+        final Method record = host.method(BuildInfo.NEAR_SET_OWNER, "O1", CaptureRequest.Builder.class);
+        final Method factory = host.method(legacy ? "X9.w5" : "X9.k5", legacy ? "E" : "D", int.class);
         final Field itemId = host.field("b5.i", "c");
         final Method providerMode = host.type("y3.s").getMethod("getModuleId");
-        final Method available = host.method("u2.y", "T", int.class, ArrayList.class);
-        final Method editor = host.method("u2.y", "Y", ArrayList.class, boolean.class);
-        final Method saved = host.method("u2.y", "U", int.class);
+        final Method available = host.method(legacy ? "u2.y" : "u2.u", "T", int.class, ArrayList.class);
+        final Method editor = host.method(legacy ? "u2.y" : "u2.u", "Y", ArrayList.class, boolean.class);
+        final Method saved = host.method(legacy ? "u2.y" : "u2.u", "U", int.class);
         final Field menuMode = host.field("com.android.camera.data.data.c", "mCurrentMode");
         final Method aiParameters = host.method("z3.c", "i", int.class);
-        final Field parameters = host.field("U9.S", "q");
+        final Field parameters = host.field(aiParameters.getDeclaringClass().getSuperclass(), "q");
         final Set<Method> providers = new LinkedHashSet<>();
-        for (String owner : new String[]{
-                "com.android.camera.features.mode.capture.r",
-                "com.android.camera.features.mode.capture.f1",
-                "com.android.camera.features.mode.capture.g1",
-                "r4.b", "com.android.camera.features.mode.video.a",
-                "com.android.camera.features.mode.video.b", "z3.d", "b4.a", "f4.a",
-                "com.android.camera.features.mode.street.a", "T3.b"}) {
+        for (String owner : BuildInfo.METER_PROVIDERS.split(",")) {
             providers.add(host.type(owner).getMethod("l"));
         }
         return new HookPlan() {

@@ -30,18 +30,19 @@ public final class RecipeSharing219Hooks implements HookPlan {
     private final FilterWorkspace215 effectWorkspace;
     private final CamStylePreview249 nativePreview;
     private static final String ROW="219.recipe",PHOTO="219.photo-render";
-    private final Method global,data,facing,current,init,adapter,choose,index,enabled,rowFactory,componentValue,filterValue,engine,add,remove,palette,softLight,update,activeConfig,activeModule;
+    private final Method global,init,adapter,choose,index,enabled,rowFactory,componentValue,filterValue,engine,add,remove,palette,softLight,update,activeConfig,activeModule;
     private final Method cloudRefresh,filterViewInit,restoreItems,notifyAdapter;
     private final Method frontEntry,basicEntry,showPanel;
     private final Field entryMode,entryClick;
     private final Method labelBind,labelName,thumbnailTask,componentItems;
+    private final int thumbnailKind=Integer.parseInt(BuildInfo.FP_TASK_KIND);
     private final Field taskKind,taskOwner;
     private final ThreadLocal<Object> thumbnailOwner=new ThreadLocal<>();
     private final Method[] renderCreate,renderDestroy;
     private final Method[] styleConsumers;
     private final Method controller;
     private final Field metadataName,metadataJson;
-    private final Field intent,fragmentMode,component,fullComponentItems,rows,adapterRows,adapterOwner,callback,pictureNode;
+    private final Field fragmentMode,component,fullComponentItems,rows,adapterRows,adapterOwner,callback;
     private final Field rowValue,rowName,rowLabel,rowData;
     private final Field filterView,filterViewRows,filterViewIndex,selectedIndex,clickIndex;
     private final Class<?> fragmentClass,filterClass;
@@ -52,30 +53,30 @@ public final class RecipeSharing219Hooks implements HookPlan {
     private volatile boolean restored;
     private volatile String renderKey;
     private RecipeSharing219Hooks(Host h)throws ReflectiveOperationException {
-        nativePreview=new CamStylePreview249(h);
         effectWorkspace=new FilterWorkspace215(h);
-        global=h.method("com.xiaomi.camera.basic.Global","getContext");data=h.method("g2.a","g");facing=h.method("u2.Y","B");current=h.method("u2.Y","D",int.class);intent=h.field("u2.Y","u");
-        frontEntry=h.method("Z4.m","g",boolean.class);basicEntry=h.method("Z4.m","a");entryMode=h.field("Z4.m","b");entryClick=h.field("Z4.a","c");
-        showPanel=h.method("R6.D","Pa",int.class,List.class,String.class);
-        labelBind=h.method("com.android.camera.fragment.I","m",h.type("com.android.camera.data.data.d"));labelName=h.method("com.android.camera.fragment.I","h",String.class);
-        thumbnailTask=h.method("Is.a","run");taskKind=h.field("Is.a","a");taskOwner=h.field("Is.a","b");componentItems=h.method("r2.a","getItems");
+        nativePreview=new CamStylePreview249(h,effectWorkspace);
+        global=h.method("com.xiaomi.camera.basic.Global","getContext");
+        frontEntry=h.method(BuildInfo.FR_FRONT_OWNER,BuildInfo.FR_FRONT_METHOD,boolean.class);basicEntry=h.method(BuildInfo.FR_BASIC_OWNER,BuildInfo.FR_BASIC_METHOD);entryMode=h.field(BuildInfo.FR_FRONT_OWNER,"b");entryClick=h.field("Z4.a","c");
+        showPanel=h.method(BuildInfo.FR_SHOW_OWNER,BuildInfo.FR_SHOW_METHOD,int.class,List.class,String.class);
+        labelBind=h.method(BuildInfo.FP_LABEL_OWNER,BuildInfo.FP_LABEL_METHOD,h.type("com.android.camera.data.data.d"));labelName=h.method(BuildInfo.FP_LABEL_OWNER,"h",String.class);
+        thumbnailTask=h.method(BuildInfo.FP_TASK_OWNER,BuildInfo.FP_TASK_METHOD);taskKind=FilterContract.fieldOfType(h.type(BuildInfo.FP_TASK_OWNER),int.class);taskOwner=FilterContract.fieldOfType(h.type(BuildInfo.FP_TASK_OWNER),Object.class);componentItems=h.method("r2.a","getItems");
         fragmentClass=h.type("com.android.camera.fragment.j0");filterClass=h.type("r2.t");
-        init=h.method("P9.i","Ts");adapter=h.method(fragmentClass,"Ns");choose=h.method(fragmentClass,"et",int.class,String.class,boolean.class);index=h.method("P9.i","Qs");enabled=h.method("com.android.camera.fragment.a","isEnableClick");
-        fragmentMode=h.field("com.android.camera.fragment.h","mCurrentMode");component=h.field("P9.i","P");fullComponentItems=h.field("com.android.camera.data.data.c","mItems");rows=h.field("P9.i","R");adapterRows=h.field("com.android.camera.fragment.d","f");adapterOwner=h.field("P9.i","O");
-        cloudRefresh=h.method("P9.i","Ks",h.type("P9.i"),java.util.concurrent.ConcurrentHashMap.class);
-        filterViewInit=h.method("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","c",h.type("com.android.camera.data.data.c"),int.class,h.type("P9.i"));
-        restoreItems=h.method("r2.a","n",int.class,ArrayList.class);notifyAdapter=h.method("androidx.recyclerview.widget.RecyclerView$g","notifyDataSetChanged");
-        filterView=h.field("P9.i","M");filterViewRows=h.field("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","a");filterViewIndex=h.field("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","b");
-        selectedIndex=h.field("P9.i","V");clickIndex=h.field("P9.i","c0");
-        Class<?> row=h.type("com.android.camera.data.data.d");rowFactory=h.method("v2.m0","y");rowValue=h.field(row,"r");rowName=h.field(row,"o");rowLabel=h.field(row,"l");rowData=h.field(row,"a");
+        init=h.method(BuildInfo.FP_PANEL,BuildInfo.FP_READ_METHOD);adapter=h.method(fragmentClass,BuildInfo.FP_CREATE_ADAPTER_METHOD);choose=h.method(fragmentClass,BuildInfo.FR_CHOOSE_METHOD,int.class,String.class,boolean.class);index=h.method(BuildInfo.FP_PANEL,BuildInfo.FP_INDEX_METHOD);enabled=h.method("com.android.camera.fragment.a","isEnableClick");
+        fragmentMode=h.field(BuildInfo.WS_FRAGMENT,"mCurrentMode");component=h.field(BuildInfo.FP_PANEL,BuildInfo.FP_COMPONENT);fullComponentItems=h.field("com.android.camera.data.data.c","mItems");rows=h.field(BuildInfo.FP_PANEL,BuildInfo.FP_ROWS);adapterRows=h.field(BuildInfo.FP_ADAPTER,"f");adapterOwner=h.field(BuildInfo.FP_PANEL,BuildInfo.FP_ADAPTER_FIELD);
+        cloudRefresh=h.method(BuildInfo.FP_PANEL,BuildInfo.FP_CLOUD_METHOD,h.type(BuildInfo.FP_PANEL),java.util.concurrent.ConcurrentHashMap.class);
+        filterViewInit=h.method("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","c",h.type("com.android.camera.data.data.c"),int.class,h.type(BuildInfo.FP_PANEL));
+        restoreItems=h.method(BuildInfo.FP_RESTORE_OWNER,BuildInfo.FP_RESTORE_METHOD,int.class,ArrayList.class);notifyAdapter=h.method("androidx.recyclerview.widget.RecyclerView$g","notifyDataSetChanged");
+        filterView=h.field(BuildInfo.FP_PANEL,BuildInfo.FP_LIST);filterViewRows=h.field("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","a");filterViewIndex=h.field("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","b");
+        selectedIndex=h.field(BuildInfo.FP_PANEL,BuildInfo.FP_SELECTED);clickIndex=h.field(BuildInfo.FP_PANEL,BuildInfo.FP_CLICK);
+        Class<?> row=h.type("com.android.camera.data.data.d");rowFactory=h.method(BuildInfo.FR_ROW_OWNER,BuildInfo.FR_ROW_METHOD);rowValue=h.field(row,"r");rowName=h.field(row,"o");rowLabel=h.field(row,"l");rowData=h.field(row,"a");
         ArrayList<Field> fields=new ArrayList<>();for(Field field:row.getDeclaredFields())if(!Modifier.isStatic(field.getModifiers())){field.setAccessible(true);fields.add(field);}copyFields=fields.toArray(new Field[0]);
-        String[] names={"f1","t0","r0","d1","h1","R0","X0","j1"};for(int i=0;i<colors.length;i++)colors[i]=h.type("r2."+names[i]);
-        componentValue=h.method("com.android.camera.data.data.c","getComponentValue",int.class);filterValue=h.method("v2.U","getComponentValue",int.class);
+        String[] names={BuildInfo.FR_COLOR_TONE,BuildInfo.FR_COLOR_TUNE,BuildInfo.FR_COLOR_TEMPERATURE,BuildInfo.FR_COLOR_TEXTURE,BuildInfo.FR_COLOR_VIBRANCE,BuildInfo.FR_COLOR_NOISE,BuildInfo.FR_COLOR_SOFTLIGHT,BuildInfo.FR_COLOR_VIGNETTE};for(int i=0;i<colors.length;i++)colors[i]=h.type(names[i]);
+        componentValue=h.method("com.android.camera.data.data.c","getComponentValue",int.class);filterValue=h.method(BuildInfo.WS_APPLY_OWNER,"getComponentValue",int.class);
         String[] renderOwners={"com.android.camera.features.mode.capture.CaptureModule","com.android.camera.features.mode.street.StreetModule"};
         renderCreate=new Method[2];renderDestroy=new Method[2];for(int i=0;i<2;i++){renderCreate[i]=h.method(renderOwners[i],"onRenderEngineCreate");renderDestroy[i]=h.method(renderOwners[i],"onRenderEngineDestroy");}
-        callback=h.field("com.android.camera.module.u","mCallback");engine=h.method("com.android.camera.module.b0","fi");pictureNode=h.field("Ku.d","P");add=h.method("F8.j","V0",h.type("Ku.d"));remove=h.method("F8.j","c1",h.type("Ku.d"));
-        palette=h.method("com.android.camera.data.data.F","R0");softLight=h.method("v2.j0","s",int.class);
-        update=h.method("R6.D","updatePreferenceInWorkThread",int[].class);activeConfig=h.method("R6.D","a");activeModule=h.method("r6.W","ja");
+        callback=h.field(BuildInfo.FR_MODULE,"mCallback");engine=h.method(BuildInfo.FR_ENGINE_OWNER,BuildInfo.FR_ENGINE_METHOD);add=h.method(BuildInfo.FR_ADD_OWNER,BuildInfo.FR_ADD_METHOD,h.type("Ku.d"));remove=h.method(BuildInfo.FR_REMOVE_OWNER,BuildInfo.FR_REMOVE_METHOD,h.type("Ku.d"));
+        palette=h.method(BuildInfo.FR_PALETTE_OWNER,BuildInfo.FR_PALETTE_METHOD);softLight=h.method(BuildInfo.FR_SOFT_OWNER,BuildInfo.FR_SOFT_METHOD,int.class);
+        update=h.method("R6.D","updatePreferenceInWorkThread",int[].class);activeConfig=h.method("R6.D","a");activeModule=h.method(BuildInfo.FR_ACTIVE_OWNER,BuildInfo.FR_ACTIVE_METHOD);
         controller=h.method("com.xiaomi.camera.effect.EffectController","u");metadataName=h.field("com.xiaomi.camera.effect.EffectController","Y");metadataJson=h.field("com.xiaomi.camera.effect.EffectController","X");
         String[] updates={"updateStyleTone","updateStyleTune","updateStyleTemperature","updateStyleTexture","updateStyleVibrance","updateStyleNoise","updateStyleSoftLight","updateStyleVignette"};
         styleConsumers=new Method[9];for(int i=0;i<8;i++)styleConsumers[i]=h.method("com.android.camera.module.Camera2Module",updates[i]);styleConsumers[8]=h.method("com.xiaomi.camera.effect.EffectController","c");
@@ -90,8 +91,8 @@ public final class RecipeSharing219Hooks implements HookPlan {
     }
     public String id(){return "220.shared-photo-recipes";}
     private Context context()throws Exception{return (Context)global.invoke(null);}
-    private int mode()throws Exception{Object state=data.invoke(null);return (Integer)current.invoke(state,intent.getInt(state));}
-    private boolean front()throws Exception{return (Integer)facing.invoke(data.invoke(null))==1;}
+    private int mode()throws Exception{return effectWorkspace.currentMode();}
+    private boolean front()throws Exception{return effectWorkspace.frontFacing();}
     static boolean supports(int mode,boolean front){return mode==229||mode==225||(mode==163&&front);}
     private String key()throws Exception{return mode()+":"+(front()?1:0);}
     private boolean ownsStyle()throws Exception{return supports(mode(),front())&&key().equals(renderKey);}
@@ -157,7 +158,7 @@ public final class RecipeSharing219Hooks implements HookPlan {
     }
     private void render(Object module,boolean create)throws Exception {
         Object owner=callback.get(module);if(owner==null)return;Object target=engine.invoke(owner);if(target==null)return;
-        (create?add:remove).invoke(target,pictureNode.get(null));XposedHelpers.setAdditionalInstanceField(module,PHOTO,create);renderKey=create?key():null;
+        (create?add:remove).invoke(target,nativePreview.pictureNode());XposedHelpers.setAdditionalInstanceField(module,PHOTO,create);renderKey=create?key():null;
     }
     @SuppressWarnings("unchecked") private void refresh()throws Exception {
         java.util.Optional<Object> owner=(java.util.Optional<Object>)activeConfig.invoke(null);
@@ -179,7 +180,7 @@ public final class RecipeSharing219Hooks implements HookPlan {
         HookDiagnostics.hookMethod(thumbnailTask,new StrictHook(){
             @Override protected void before(MethodHookParam p)throws Throwable{
                 Object owner=taskOwner.get(p.thisObject);
-                if(taskKind.getInt(p.thisObject)!=3||!fragmentClass.isInstance(owner)||!supports(fragmentMode.getInt(owner),front()))return;
+                if(taskKind.getInt(p.thisObject)!=thumbnailKind||!fragmentClass.isInstance(owner)||!supports(fragmentMode.getInt(owner),front()))return;
                 p.setObjectExtra("220.thumbnail.previous",thumbnailOwner.get());p.setObjectExtra("220.thumbnail.scope",true);thumbnailOwner.set(owner);
             }
             @Override protected void after(MethodHookParam p){

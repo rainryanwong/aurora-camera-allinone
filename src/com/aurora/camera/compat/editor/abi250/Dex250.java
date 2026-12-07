@@ -257,11 +257,7 @@ public final class Dex250 {
     public static Index readApk(String path)throws IOException {
         Index result=new Index();
         try(ZipFile apk=new ZipFile(new File(path))) {
-            List<ZipEntry> entries=new ArrayList<>();Enumeration<? extends ZipEntry> e=apk.entries();
-            while(e.hasMoreElements()){ZipEntry item=e.nextElement();if(item.getName().matches("classes(?:[2-9]|[1-9][0-9]+)?\\.dex"))entries.add(item);}
-            entries.sort(Comparator.comparing(ZipEntry::getName));
-            if(entries.isEmpty())throw new IOException("APK contains no classes DEX");
-            for(ZipEntry entry:entries) {
+            for(ZipEntry entry:dexEntries(apk)) {
                 byte[] bytes;try(InputStream in=apk.getInputStream(entry);ByteArrayOutputStream out=new ByteArrayOutputStream()) {
                     byte[] block=new byte[65536];int n;while((n=in.read(block))!=-1)out.write(block,0,n);bytes=out.toByteArray();
                 }
@@ -270,6 +266,14 @@ public final class Dex250 {
         }
         discoverStringDecoders(result);
         return result;
+    }
+
+    static List<ZipEntry> dexEntries(ZipFile apk)throws IOException {
+        List<ZipEntry> entries=new ArrayList<>();Enumeration<? extends ZipEntry> e=apk.entries();
+        while(e.hasMoreElements()){ZipEntry item=e.nextElement();if(item.getName().matches("classes(?:[2-9]|[1-9][0-9]+)?\\.dex"))entries.add(item);}
+        entries.sort(Comparator.comparing(ZipEntry::getName));
+        if(entries.isEmpty())throw new IOException("APK contains no classes DEX");
+        return entries;
     }
 
     /** Identify the actually shipped UTF16 XOR loop, rather than shipping a build key. */

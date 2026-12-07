@@ -21,10 +21,11 @@ public final class AuthNavigation241 {
         transaction=host.type("androidx.fragment.app.a").getDeclaredConstructor(managerType);transaction.setAccessible(true);
         arguments=host.method(fragmentType,"getArguments");setArguments=host.method(fragmentType,"setArguments",Bundle.class);
         manager=host.method(fragmentType,"getParentFragmentManager");
-        replace=host.method("androidx.fragment.app.F","i",int.class,fragmentType,String.class);
+        Class<?> base=transaction.getDeclaringClass().getSuperclass();
+        replace=host.method(base,"i",int.class,fragmentType,String.class);
         commit=host.method("androidx.fragment.app.a","n",boolean.class);
         // R8 removed addToBackStack(String); these are its retained native fields.
-        addToBackStack=host.field("androidx.fragment.app.F","g");backStackName=host.field("androidx.fragment.app.F","i");
+        addToBackStack=host.field(base,"g");backStackName=host.field(base,"i");
         if(addToBackStack.getType()!=boolean.class||backStackName.getType()!=String.class)throw new NoSuchFieldException("Host fragment back stack contract");
     }
     private static RuntimeException failed(String operation,ReflectiveOperationException failure){

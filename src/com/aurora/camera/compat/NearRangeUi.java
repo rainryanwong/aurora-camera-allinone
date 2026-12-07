@@ -23,23 +23,24 @@ final class NearRangeUi {
     private final Constructor<?> nearToast;
 
     NearRangeUi(Host host) throws ReflectiveOperationException {
+        boolean legacy = BuildInfo.LEGACY_CAMERA;
         tips = host.method("R6.p", "a");
-        showTip = host.method("y4.j", "d6", int.class, boolean.class, boolean.class, Object[].class);
-        tipVisible = host.method("R6.p", "t5", int.class);
-        baseModule = host.method("com.android.camera.fragment.h", "getBaseModule");
+        showTip = host.method(legacy ? "y4.j" : "y4.i", legacy ? "d6" : "j6", int.class, boolean.class, boolean.class, Object[].class);
+        tipVisible = host.method("R6.p", legacy ? "t5" : "z5", int.class);
+        baseModule = host.type("com.android.camera.features.mode.ai.FragmentAi").getMethod("getBaseModule");
         needNearTip = host.method("com.android.camera.module.Camera2Module", "isNeedNearRangeTip");
         zoom = host.method("W6.e", "a");
-        refreshZoom = host.method("W6.e", "Gj", int.class, boolean.class);
+        refreshZoom = host.method("W6.e", legacy ? "Gj" : "Nj", int.class, boolean.class);
         zoomSlider = host.method("W6.c", "a");
-        sliderShowing = host.method("W6.c", "Ce");
+        sliderShowing = host.method("W6.c", legacy ? "Ce" : "Ie");
         mainContent = host.method("R6.j0", "a");
         panelShowing = host.method("R6.j0", "e", int.class, int.class);
         seekBar = host.method("R6.y0", "a");
-        seekBarShowing = host.method("R6.y0", "jg");
+        seekBarShowing = host.method("R6.y0", legacy ? "jg" : "qg");
         ocr = host.method("Yp.a", "a");
-        ocrShowing = host.method("Yp.a", "k7");
+        ocrShowing = host.method("Yp.a", legacy ? "k7" : "r7");
         alerts = host.method("R6.m1", "a");
-        nearToast = host.type("X9.X0").getDeclaredConstructor(boolean.class, int.class);
+        nearToast = legacy ? host.type("X9.X0").getDeclaredConstructor(boolean.class, int.class) : host.type("r6.G").getDeclaredConstructor(boolean.class);
         nearToast.setAccessible(true);
     }
 
@@ -83,7 +84,8 @@ final class NearRangeUi {
     void showToggleMessage(boolean wasActive) throws ReflectiveOperationException {
         Object alert = protocol(alerts);
         if (alert != null) {
-            ((Consumer<Object>) nearToast.newInstance(wasActive, 1)).accept(alert);
+            Object message = BuildInfo.LEGACY_CAMERA ? nearToast.newInstance(wasActive, 1) : nearToast.newInstance(wasActive);
+            ((Consumer<Object>) message).accept(alert);
         }
     }
 

@@ -19,6 +19,20 @@ public final class AiLifecycleHooks {
     private AiLifecycleHooks() {}
 
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
+        if (!BuildInfo.LEGACY_CAMERA) {
+            // The stock fragment now cancels both processors as it leaves the screen.
+            Method pause = host.method("com.android.camera.features.mode.ai.FragmentAi", "onPause");
+            return new HookPlan() {
+                public String id() { return "ai-native-fragment-lifecycle"; }
+                public void install() {
+                    HookDiagnostics.hookMethod(pause, new StrictHook() {
+                        @Override protected void after(MethodHookParam p) {
+                            if (!p.hasThrowable()) android.util.Log.d("AuroraCameraCompat", "AI native pause and cancellation completed");
+                        }
+                    });
+                }
+            };
+        }
         final Class<?> fragmentType = host.type("com.android.camera.features.mode.ai.FragmentAi");
         final Class<?> aiType = host.type("com.android.camera.features.mode.ai.AiModule");
         final Class<?> cameraBase = host.type("com.android.camera.a");

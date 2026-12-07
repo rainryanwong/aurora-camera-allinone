@@ -12,12 +12,12 @@ import java.io.IOException;
 import java.security.NoSuchAlgorithmException;
 import java.util.List;
 
-/** Feature hooks for the verified stock Aurora 1770 APK. */
+/** Feature hooks for the stock camera APK selected at build time. */
 public final class CompatModule implements IXposedHookLoadPackage, IXposedHookZygoteInit {
     private static final String TAG = "AuroraCameraCompat";
     private static final String PACKAGE = "com.android.camera";
     private static final String STOCK_SHA256 =
-            "e25b1ed5581baddd4e1d7f1ae60c1e0f1b1251645df5ba90dfbb9c42953b4a07";
+            BuildInfo.STOCK_SHA256;
 
     private enum State { NEW, RESOLVING, INSTALLING, INSTALLED, FAILED }
     private State state = State.NEW;
@@ -60,7 +60,7 @@ public final class CompatModule implements IXposedHookLoadPackage, IXposedHookZy
                 state = State.FAILED;
                 HookDiagnostics.resolutionFailed(new IllegalStateException("Unsupported camera APK " + actualSha));
                 Log.e(TAG, "unsupported source APK sha256=" + actualSha
-                        + "; expected stock 1770; no hooks installed");
+                        + "; expected " + STOCK_SHA256 + "; no hooks installed");
                 return;
             }
             String assets = null;
@@ -95,7 +95,6 @@ public final class CompatModule implements IXposedHookLoadPackage, IXposedHookZy
             try {
                 plan.install();
                 installedGroups++;
-                Log.i(TAG, "group installed id=" + group);
             } catch (RuntimeException | LinkageError failure) {
                 Log.e(TAG, "group install failed id=" + group
                         + " completedGroups=" + installedGroups

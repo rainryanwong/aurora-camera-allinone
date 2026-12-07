@@ -13,25 +13,30 @@ public final class LegendaryClickHooks {
     private LegendaryClickHooks() {}
 
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
-        final Method click = host.method("c6.d", "onClick", View.class);
-        final Method defaultValue = host.method("r2.B", "getDefaultValue", int.class);
-        final Method busy = host.method("V6.b", "b");
-        final Method showToast = host.method("E1.g5", "d", Context.class, String.class);
+        final Method click = host.method(BuildInfo.M3_CARD_OWNER, BuildInfo.M3_CARD_METHOD, View.class);
+        final Method defaultValue = host.method(BuildInfo.M3_LEGEND, "getDefaultValue", int.class);
+        final Method readChoice = host.method("Xh.a", "m", String.class, String.class);
+        final Method busy = host.method(BuildInfo.M3_BUSY_OWNER, BuildInfo.M3_BUSY_METHOD);
+        final Method showToast = host.method(BuildInfo.BRIGHT_TOAST_OWNER, BuildInfo.BRIGHT_TOAST_METHOD, Context.class, String.class);
         final Method position = host.method(
                 "androidx.recyclerview.widget.RecyclerView$C", "getBindingAdapterPosition");
-        final Field adapter = host.field("c6.d", "a");
-        final Field holder = host.field("c6.d", "b");
-        final Field selected = host.field("c6.e", "c");
-        final Field items = host.field("c6.e", "b");
+        final Field adapter = host.field(click.getDeclaringClass(), "a");
+        final Field holder = host.field(click.getDeclaringClass(), "b");
+        final Field selected = host.field(adapter.getType(), "c");
+        final Field items = host.field(adapter.getType(), "b");
         final Field token = host.field("com.android.camera.data.data.d", "r");
-        final com.aurora.camera.compat.legend.M3Preview260 preview=new com.aurora.camera.compat.legend.M3Preview260(host);
+        final com.aurora.camera.compat.legend.M3Preview260 preview=new com.aurora.camera.compat.legend.M3Preview260(
+                host, defaultValue.getDeclaringClass(), host.method(BuildInfo.M3_ENGINE_OWNER, BuildInfo.M3_ENGINE_METHOD),
+                host.method(BuildInfo.M3_RENDER_OWNER, BuildInfo.M3_RENDER_METHOD, boolean.class),
+                host.method(BuildInfo.M3_SWAP_OWNER, BuildInfo.M3_SWAP_METHOD), BuildInfo.M3_INPUT, BuildInfo.M3_OUTPUT,
+                host.method(BuildInfo.M3_RELEASE_OWNER, BuildInfo.M3_RELEASE_METHOD), host.type(BuildInfo.M3_METADATA_OWNER));
         if (click.getReturnType() != void.class || defaultValue.getReturnType() != String.class
+                || readChoice.getReturnType() != String.class
                 || busy.getReturnType() != boolean.class
                 || position.getReturnType() != int.class || selected.getType() != int.class
                 || token.getType() != String.class || items.getType() != List.class
-                || adapter.getType() != host.type("c6.e")
-                || holder.getType() != host.type("c6.e$a")) {
-            throw new NoSuchMethodException("F28 legendary card contract differs from stock 1770");
+                || holder.getType() != host.type(adapter.getType().getName() + "$a")) {
+            throw new NoSuchMethodException("F28 legendary card contract differs from stock camera");
         }
         return new HookPlan() {
             public String id() { return "F28.legendary-card-click"; }
@@ -43,6 +48,16 @@ public final class LegendaryClickHooks {
                         // the computed fallback. Stored values retain precedence; no
                         // preference write or explicit-selection override occurs here.
                         if (!p.hasThrowable() && ((Integer) p.args[0]) == 256) {
+                            p.setResult("M3");
+                        }
+                    }
+                });
+                // Supply the effective choice before ComponentData validates the value
+                // and potentially resets the stored preference.
+                HookDiagnostics.hookMethod(readChoice, new StrictHook() {
+                    @Override protected void after(MethodHookParam p) {
+                        if ("pref_legendary_mode_key".equals(p.args[0]) && !p.hasThrowable()
+                                && blocked((String) p.getResult())) {
                             p.setResult("M3");
                         }
                     }
@@ -68,6 +83,8 @@ public final class LegendaryClickHooks {
     }
 
     static boolean blocked(String token) {
-        return "M10R".equals(token) || "M9".equals(token);
+        if ("M9".equals(token)) return !"1".equals(System.getProperty("cam18.legendary.v1.M9.ready"));
+        if ("M10R".equals(token)) return !"1".equals(System.getProperty("cam18.legendary.v1.M10R.ready"));
+        return false;
     }
 }

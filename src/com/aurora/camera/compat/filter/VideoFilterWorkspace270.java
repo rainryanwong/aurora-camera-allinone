@@ -16,9 +16,14 @@ public final class VideoFilterWorkspace270 {
     public static String identity(int value){int slot=ImportedVideoLut256.slot(value);return slot>0?LutStore229.token(slot):"video_"+value;}
     public Set<String> hidden(){return new HashSet<>(prefs().getStringSet("hidden:"+KIND,Collections.emptySet()));}
     public boolean enabled(Entry entry,Set<String> hidden){int slot=ImportedVideoLut256.slot((Integer)entry.nativeRow);return entry.fixed||FilterWorkspace215.shown(hidden,entry.id,slot==0||runtime.store().enabled(slot));}
+    private ImportedVideoLut256 video()throws IOException{
+        ImportedVideoLut256 result=runtime.video();
+        if(result==null)throw new IOException("录像滤镜组件尚未就绪，请查看模块运行诊断。");
+        return result;
+    }
     public List<Entry> snapshot()throws IOException{
         try{
-            List<Entry> rows=runtime.video().managementEntries(context);
+            List<Entry> rows=video().managementEntries(context);
             LutStore229 store=runtime.store();
             for(int slot:store.configuredSlots())rows.add(new Entry(ImportedVideoLut256.value(slot),LutStore229.token(slot),store.label(LutStore229.token(slot),store.name(slot)),false,true));
             arrange(rows,false);return rows;
@@ -58,9 +63,9 @@ public final class VideoFilterWorkspace270 {
     public void apply(List<Entry> rows,Set<String> hidden)throws IOException{
         List<String> ids=new ArrayList<>();for(Entry row:rows){if(row.fixed&&hidden.contains(row.id))throw new IOException("原图不能停用");ids.add(row.id);}
         if(!prefs().edit().putString("order:"+KIND,String.join("\n",ids)).putStringSet("hidden:"+KIND,new HashSet<>(hidden)).commit())throw new IOException("视频滤镜设置未能保存");
-        try{runtime.video().refreshLoaded();}catch(ReflectiveOperationException failure){throw new IOException("视频滤镜列表刷新失败",failure);}
+        try{video().refreshLoaded();}catch(ReflectiveOperationException failure){throw new IOException("视频滤镜列表刷新失败",failure);}
     }
     public void reset()throws IOException{
-        try{arrange(runtime.video().managementEntries(context),true);runtime.video().refreshLoaded();}catch(ReflectiveOperationException failure){throw new IOException("视频滤镜列表刷新失败",failure);}
+        try{arrange(video().managementEntries(context),true);video().refreshLoaded();}catch(ReflectiveOperationException failure){throw new IOException("视频滤镜列表刷新失败",failure);}
     }
 }

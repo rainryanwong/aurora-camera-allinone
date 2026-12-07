@@ -1,6 +1,7 @@
 package com.aurora.camera.compat.style;
 
 import android.util.SparseArray;
+import com.aurora.camera.compat.BuildInfo;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,24 +30,24 @@ public final class StyleDebugUi {
             if(r.bool("raw.support",r.component("repo.a","r2.U"),167)){
                 Object builder=r.builder(false,32);r.set("builder.o",builder,1);
                 Object icons=r.call("icon.provider",r.get("icon.instance",null));
-                r.set("builder.d",builder,r.call("icon.resource",icons,0x7f08070b));
-                r.set("builder.g",builder,0x7f140a06);
-                r.set("builder.j",builder,r.bool("manual.q",r.component("repo.j","v2.j0"),167));
-                r.set("builder.listener",builder,r.construct("click.raw",3));
+                r.set("builder.d",builder,r.call("icon.resource",icons,Integer.parseInt(BuildInfo.AM_RAW_ICON)));
+                r.set("builder.g",builder,Integer.parseInt(BuildInfo.AM_RAW_TITLE));
+                r.set("builder.j",builder,r.bool("manual.q",r.component("repo.j",BuildInfo.AM_MANUAL_RAW_OWNER),167));
+                r.set("builder.listener",builder,r.construct("click.raw",Integer.parseInt(BuildInfo.AM_RAW_KIND)));
                 result.add(r.call("builder.g",builder));
             }
         }else{
             Object pe=r.get("pe.instance",null);
             if(r.bool("device.k3",r.get("pe.device",pe))){
                 Object builder=r.builder(false,32);r.set("builder.o",builder,1);
-                r.set("builder.d",builder,0x7f08070a);r.set("builder.g",builder,0x7f140a03);
-                r.set("builder.j",builder,r.bool("manual.n",r.component("repo.j","v2.i0")));
-                r.set("builder.listener",builder,r.construct("click.normal",2));
+                r.set("builder.d",builder,Integer.parseInt(BuildInfo.AM_AUTO_ICON));r.set("builder.g",builder,Integer.parseInt(BuildInfo.AM_AUTO_TITLE));
+                r.set("builder.j",builder,r.bool("manual.n",r.component("repo.j",BuildInfo.AM_AUTO_OWNER)));
+                r.set("builder.listener",builder,r.construct("click.normal",Integer.parseInt(BuildInfo.AM_AUTO_KIND)));
                 result.add(r.call("builder.g",builder));
             }
         }
         boolean global=r.bool("prefs.L",r.call("repo.g",null));
-        Object beauty=r.component("repo.j","v2.m0");
+        Object beauty=r.component("repo.j",BuildInfo.AM_BEAUTY_FIRST_OWNER);
         Object pe=r.get("pe.instance",null);r.call("pe.j1",pe);
         boolean first=r.bool("beauty.f0",beauty);
         Object factory=r.get("menu.factory",owner);
@@ -60,7 +61,7 @@ public final class StyleDebugUi {
             if(!r.bool("beauty.external",provider))result.add(r.call("ui.i",factory,first?4:3));
         }
         if(r.bool("pe.F0",pe)&&!global&&!r.bool("pe.a2",pe)&&!r.bool("pe.Z1",pe)){
-            Object builder=r.builder(true,2);r.set("builder.layout",builder,0x7f0e004f);
+            Object builder=r.builder(true,2);r.set("builder.layout",builder,Integer.parseInt(BuildInfo.AM_FLOATING_LAYOUT));
             r.set("builder.o",builder,0);r.set("builder.binding",builder,r.statelessBinding());
             r.set("builder.k",builder,false);result.add(r.call("builder.f",builder));
         }

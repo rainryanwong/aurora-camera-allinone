@@ -16,12 +16,12 @@ import java.util.WeakHashMap;
 public final class StreetShutter229Hooks {
     private StreetShutter229Hooks(){}
     public static HookPlan resolve(Host h)throws ReflectiveOperationException{
-        Method setup=h.method("com.android.camera.ui.CameraSnapView","setParameters",h.type("v2.I0"));
-        Method draw=h.method("A8.h","l",h.type("v2.I0")),selected=h.method("com.android.camera.data.data.x","v");
-        Method material=h.method("j7.d","e",Context.class,String.class,h.type("A8.E"));
-        Method clicked=h.method("j7.b","v",int.class,boolean.class,boolean.class);
-        Field mode=h.field("v2.I0","a"),context=h.field("A8.h","o"),paint=h.field("A8.h","j"),token=h.field("A8.E","L");
-        Method refresh=h.method("A8.E","u"),uri=h.method("com.android.camera.data.data.x","h",String.class),custom=h.method("A8.E","w",Context.class,String.class);
+        Method setup=h.method("com.android.camera.ui.CameraSnapView","setParameters",h.type(BuildInfo.SHUTTER_PARAMS));
+        Method draw=h.method("A8.h","l",h.type(BuildInfo.SHUTTER_PARAMS)),selected=h.method(BuildInfo.SHUTTER_SELECT_OWNER,BuildInfo.SHUTTER_SELECT_METHOD);
+        Method material=h.method(BuildInfo.SHUTTER_PAINT_OWNER,BuildInfo.SHUTTER_PAINT_METHOD,Context.class,String.class,h.type("A8.E"));
+        Method clicked=h.method(BuildInfo.SHUTTER_CLICK_OWNER,BuildInfo.SHUTTER_CLICK_METHOD,int.class,boolean.class,boolean.class);
+        Field mode=h.field(BuildInfo.SHUTTER_PARAMS,"a"),context=h.field("A8.h","o"),paint=h.field("A8.h","j"),token=h.field("A8.E","L");
+        Method refresh=h.method("A8.E","u"),uri=h.method(BuildInfo.SHUTTER_SELECT_OWNER,"h",String.class),custom=h.method("A8.E","w",Context.class,String.class);
         Map<Object,Object> views=Collections.synchronizedMap(new WeakHashMap<>());
         return new HookPlan(){public String id(){return "229.street-shutter-material";}
             public void install(){

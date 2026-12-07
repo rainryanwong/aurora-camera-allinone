@@ -10,7 +10,7 @@ import java.util.Map;
 final class DirectorRecordingFormats {
     static final int MASTER_SHOT = 215;
     static final int DOLBY_VISION = 2850;
-    static final int DOLBY_EDITOR_ICON = 0x7f080108;
+    static final int DOLBY_EDITOR_ICON = Integer.parseInt(BuildInfo.DIRECTOR_DOLBY_ICON);
     private static final int MODE = 164;
 
     private final Class<?> dolby;
@@ -36,7 +36,7 @@ final class DirectorRecordingFormats {
         masterSupported = host.field(master, "b");
         dataConfig = host.method("g2.a", "a");
         component = host.method("Xh.b", "x", Class.class);
-        buildItem = host.method("X9.w5", "E", int.class);
+        buildItem = host.method(BuildInfo.DIRECTOR_BUILD_ITEM_OWNER, BuildInfo.DIRECTOR_BUILD_ITEM_METHOD, int.class);
         dolbyKey = host.method(dolby, "getKey", int.class);
         masterKey = host.method(master, "getKey", int.class);
         masterMode = host.method(master, "isSupportMode", int.class);
@@ -46,7 +46,7 @@ final class DirectorRecordingFormats {
         itemBuilder = builder.getConstructor();
         builderId = host.field(builder, "a");
         builderResource = host.field(builder, "d");
-        masterResource = host.type("L4.a").getConstructor(Object.class, int.class);
+        masterResource = host.type(BuildInfo.DIRECTOR_MASTER_RESOURCE_OWNER).getConstructor(Object.class, int.class);
     }
 
     void install() {

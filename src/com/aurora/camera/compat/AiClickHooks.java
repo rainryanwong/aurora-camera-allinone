@@ -5,7 +5,6 @@ import com.aurora.camera.diagnostics.HookDiagnostics;
 import android.content.Context;
 import android.os.Handler;
 import android.view.View;
-import com.aurora.camera.diagnostics.ObservedReplacement;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
@@ -19,54 +18,55 @@ public final class AiClickHooks {
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
         final Class<?> fragment = host.type("com.android.camera.features.mode.ai.FragmentAi");
         final Method click = host.method(fragment, "onClick", View.class);
-        final Method busy = host.method("V6.b", "b");
+        final Field ready=host.field(fragment,BuildInfo.AC_READY);
+        final Method busy = host.method(BuildInfo.AC_BUSY_OWNER, BuildInfo.AC_BUSY_METHOD);
         final Field smartView = host.field(fragment, "i");
-        final Field mode = host.field("com.android.camera.fragment.h", "mCurrentMode");
-        final Method smartDefault = host.method("com.android.camera.data.data.x", "t0", int.class);
+        final Field mode = host.field(BuildInfo.WS_FRAGMENT, "mCurrentMode");
+        final Method smartDefault = host.method(BuildInfo.AC_DEFAULT_OWNER, BuildInfo.AC_DEFAULT_METHOD, int.class);
         final Method event = host.method("yq.c", "g", Object.class, String.class, String.class);
-        final Method toggle = host.method(fragment, "zt", boolean.class);
+        final Method toggle = host.method(fragment, BuildInfo.AC_TOGGLE_METHOD, boolean.class);
         final Method data = host.method("g2.a", "g");
         final Method component = host.method("Xh.b", "x", Class.class);
-        final Class<?> smartComponent = host.type("u2.H");
+        final Class<?> smartComponent = host.type(BuildInfo.AC_SMART_COMPONENT);
         final Method store = host.method("com.android.camera.data.data.c", "setComponentValue", int.class, String.class);
         final Method protocol = host.method("R6.D", "a");
-        final Constructor<?> action = host.type("Q4.Q").getDeclaredConstructor(Object.class, int.class);
-        final Constructor<?> consumer = host.type("N6.s").getDeclaredConstructor(Object.class, int.class);
-        final Method panel = host.method(fragment, "pt", fragment, boolean.class);
-        final Method refresh = host.method(fragment, "Os", boolean.class);
-        final Method effect = host.method(fragment, "Qs");
-        final Method pose = host.method(fragment, "Rs", boolean.class);
+        final Constructor<?> action = host.type(BuildInfo.AC_CALLBACK_0).getDeclaredConstructor(Object.class, int.class);
+        final Constructor<?> consumer = host.type(BuildInfo.AC_CALLBACK_1).getDeclaredConstructor(Object.class, int.class);
+        final Method panel = host.method(fragment, BuildInfo.AC_PANEL_METHOD, fragment, boolean.class);
+        final Method refresh = host.method(fragment, BuildInfo.AC_REFRESH_METHOD, boolean.class);
+        final Method effect = host.method(fragment, BuildInfo.AC_EFFECT_METHOD);
+        final Method pose = host.method(fragment, BuildInfo.AC_POSE_METHOD, boolean.class);
         final Class<?> stateType = host.type("com.android.camera.features.mode.ai.FragmentAi$c");
         final Field tuningState = host.field(stateType, "c");
         final Field poseState = host.field(stateType, "d");
-        final Method enterState = host.method(fragment, "ys", stateType);
-        final Method isState = host.method(fragment, "vs", stateType);
+        final Method enterState = host.method(fragment, BuildInfo.AC_ENTER_METHOD, stateType);
+        final Method isState = host.method(fragment, BuildInfo.AC_IS_STATE_METHOD, stateType);
         final Field handler = host.field(fragment, "c");
-        final Constructor<?> delayed = host.type("E1.r3").getDeclaredConstructor(Object.class, int.class);
+        final Constructor<?> delayed = host.type(BuildInfo.AC_CALLBACK_2).getDeclaredConstructor(Object.class, int.class);
         final Field poseUi = host.field(fragment, "h");
-        final Field poseUiState = host.field("com.android.camera.features.mode.ai.c", "f0");
+        final Field poseUiState = host.field("com.android.camera.features.mode.ai.c", BuildInfo.AC_POSE_UI);
         final Field poseBlocked = host.field("com.android.camera.features.mode.ai.c$g", "d");
-        final Method resetPose = host.method(fragment, "Xs");
-        final Method resetGuide = host.method(fragment, "Ys", host.type("C4.w"));
-        final Method resetUi = host.method(fragment, "Gs");
-        final Method poseComponent = host.method(fragment, "Cs");
+        final Method resetPose = host.method(fragment, BuildInfo.AC_RESET_POSE_METHOD);
+        final Method resetGuide = host.method(fragment, BuildInfo.AC_RESET_GUIDE_METHOD, host.type(BuildInfo.AC_GUIDE));
+        final Method resetUi = host.method(fragment, BuildInfo.AC_RESET_UI_METHOD);
+        final Method poseComponent = host.method(fragment, BuildInfo.AC_POSE_COMPONENT_METHOD);
         final Field empty = host.field("hv.v", "a");
         final Field poses = host.field("v2.e", "b");
         final Field oldIndex = host.field("v2.e", "c");
         final Field newIndex = host.field("v2.e", "d");
         final Field poseToken = host.field("v2.e", "e");
-        final Field storedPoses = host.field(fragment, "a0");
-        final Method finish = host.method(fragment, "ft", String.class, boolean.class);
+        final Field storedPoses = host.field(fragment, BuildInfo.AC_POSES);
+        final Method finish = host.method(fragment, BuildInfo.AC_FINISH_METHOD, String.class, boolean.class);
         final Method context = fragment.getMethod("getContext");
         final Method requireContext = host.method("wv.l", "f", Object.class, String.class);
         final Class<?> camera = host.type("com.android.camera.Camera");
-        final Method manager = host.method("com.android.camera.a", "as");
+        final Method manager = host.method(BuildInfo.AC_MANAGER_OWNER, BuildInfo.AC_MANAGER_METHOD);
         final Field activeModule = host.field("ph.b", "o");
-        final Field state = host.field(fragment, "I0");
-        final Method moduleIndex = host.method("com.android.camera.module.a0", "getModuleIndex");
-        final Field controller = host.field("A3.D", "a");
-        final Method resetRequest = host.method("A3.g", "x", int.class);
-        final Field tag = host.field("com.xiaomi.camera.base.ui.fragments.d", "TAG");
+        final Field state = host.field(fragment, BuildInfo.AC_STATE);
+        final Method moduleIndex = host.method(BuildInfo.AC_MODULE_ID_OWNER, BuildInfo.AC_MODULE_ID_METHOD);
+        final Field controller = host.field(BuildInfo.AC_CONTROLLER, "a");
+        final Method resetRequest = host.method(BuildInfo.AC_RESET_OWNER, BuildInfo.AC_RESET_METHOD, int.class);
+        final Field tag = host.field(BuildInfo.AC_TAG, "TAG");
         final Method log = host.method("com.android.camera.log.Log", "d", String.class, String.class, Object[].class);
         for (Constructor<?> constructor : new Constructor<?>[] {action, consumer, delayed}) constructor.setAccessible(true);
         context.setAccessible(true);
@@ -78,17 +78,21 @@ public final class AiClickHooks {
         return new HookPlan() {
             public String id() { return "F11.ai-click-policy"; }
             public void install() {
-                HookDiagnostics.hookMethod(click, new ObservedReplacement() {
-                    @Override @SuppressWarnings("unchecked")
-                    protected Object replaceHookedMethod(MethodHookParam p) throws Throwable {
+                HookDiagnostics.hookMethod(click, new StrictHook() {
+                    @Override protected void before(MethodHookParam p) throws Throwable {
+                        if(ready.getBoolean(p.thisObject))return;
+                        p.setObjectExtra("ai.dispatch",Boolean.TRUE);
+                        dispatch(p.thisObject,(View)p.args[0]);
+                        p.setResult(null);
+                    }
+                    @Override protected boolean countsAsRun(MethodHookParam p){return p.getResult()==null && p.getObjectExtra("ai.dispatch")!=null;}
+                    @SuppressWarnings("unchecked")
+                    private void dispatch(Object owner,View view) throws Throwable {
                         try {
-                        Object owner = p.thisObject;
-                        if ((Boolean) busy.invoke(null)) return null;
-                        View view = (View) p.args[0];
-                        if (view == null) return null;
+                        if ((Boolean) busy.invoke(null)) return;
+                        if (view == null) return;
                         int id = view.getId();
-                        // IDs belong to the byte-pinned 1770 table; stable names are in the evidence.
-                        if (id == 0x7f0b0097) {
+                        if (id == Integer.parseInt(BuildInfo.AC_ID_0)) {
                             log.invoke(null, tag.get(owner), "onFeatureSmartComposition", new Object[0]);
                             View bound = (View) smartView.get(owner);
                             Object value = bound == null ? null : bound.getTag();
@@ -99,26 +103,26 @@ public final class AiClickHooks {
                             toggle.invoke(owner, !enabled);
                             Object item = component.invoke(data.invoke(null), smartComponent);
                             if (item != null) store.invoke(item, mode.getInt(owner), selected);
-                            Object callback = action.newInstance(selected, 1);
+                            Object callback = action.newInstance(selected, Integer.parseInt(BuildInfo.AC_KIND_0));
                             ((Optional<?>) protocol.invoke(null)).ifPresent(
-                                    (Consumer<Object>) consumer.newInstance(callback, 10));
+                                    (Consumer<Object>) consumer.newInstance(callback, Integer.parseInt(BuildInfo.AC_KIND_1)));
                             panel.invoke(null, owner, false);
                             refresh.invoke(owner, true);
-                        } else if (id == 0x7f0b0092) {
+                        } else if (id == Integer.parseInt(BuildInfo.AC_ID_1)) {
                             effect.invoke(owner);
-                        } else if (id == 0x7f0b0095) {
+                        } else if (id == Integer.parseInt(BuildInfo.AC_ID_2)) {
                             pose.invoke(owner, false);
-                        } else if (id == 0x7f0b0089) {
+                        } else if (id == Integer.parseInt(BuildInfo.AC_ID_3)) {
                             enterState.invoke(owner, tuningState.get(null));
-                        } else if (id == 0x7f0b00a3) {
+                        } else if (id == Integer.parseInt(BuildInfo.AC_ID_4)) {
                             Object desired = poseState.get(null);
                             if (!(Boolean) isState.invoke(owner, desired)) {
                                 ((Handler) handler.get(owner)).postDelayed(
-                                        (Runnable) delayed.newInstance(owner, 10), 3000L);
-                                return null;
+                                        (Runnable) delayed.newInstance(owner, Integer.parseInt(BuildInfo.AC_KIND_2)), 3000L);
+                                return;
                             }
                             Object ui = poseUi.get(owner);
-                            if (ui != null && poseUiState.get(ui) == poseBlocked.get(null)) return null;
+                            if (ui != null && poseUiState.get(ui) == poseBlocked.get(null)) return;
                             log.invoke(null, tag.get(owner), "onPoseGuideReset", new Object[0]);
                             resetPose.invoke(owner);
                             resetGuide.invoke(owner, new Object[] {null});
@@ -142,7 +146,7 @@ public final class AiClickHooks {
                             controller.get(null); // Preserve original controller initialization.
                             resetRequest.invoke(null, index);
                         }
-                        return null;
+                        return;
                         } catch (InvocationTargetException failure) {
                             // Preserve the original call's Throwable and its exact stop point.
                             throw failure.getCause();

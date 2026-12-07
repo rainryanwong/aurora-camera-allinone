@@ -31,26 +31,29 @@ public final class LatestPhotoHooks {
         final Method start = host.method(module, "startNormalCapture", int.class);
         final Method click = host.method(module, "onThumbnailClicked", boolean.class);
         final Method pause = host.method(module, "onActionPause");
-        final Method dispatch = host.method("l9.y0", "q1", host.type("l9.a$j"),
-                host.type("l7.j"), host.type("rh.a"));
-        final Method activity = host.method("com.android.camera.module.u", "getActivityOpt");
-        final Method departed = host.method("com.android.camera.module.u", "isDeparted");
+        final Class<?> captureCallback = host.type("l9.a$j");
+        final Method open = host.method(BuildInfo.LP_OPEN_OWNER, BuildInfo.LP_OPEN_METHOD,
+                int.class, int.class, host.type("io.reactivex.u"), String[].class);
+        final M3CaptureSession m3Session = new M3CaptureSession(host, open);
+        final Class<?> saver = host.method(BuildInfo.LP_SAVER_OWNER, BuildInfo.LP_SAVER_METHOD).getReturnType();
+        final Method dispatch = host.method(m3Session.deviceType(), "q1", captureCallback, saver, host.type("rh.a"));
+        final Method activity = module.getMethod("getActivityOpt");
+        final Method departed = module.getMethod("isDeparted");
         final Method wait = module.getMethod("needWaitSaveFinish");
         final Method cannotOpen = host.method(module, "isCannotGotoGallery");
-        final Method thumbnail = camera.getMethod("ds");
-        final Field item = host.field("E1.f5", "a");
-        final Field uri = host.field("E1.a5", "a");
-        final Field moduleIndex = host.field("com.android.camera.module.u", "mModuleIndex");
+        final Method thumbnail = host.method(BuildInfo.LP_UPDATER_OWNER, BuildInfo.LP_UPDATER_METHOD);
+        final Field item = host.field(thumbnail.getReturnType(), "a");
+        final Field uri = host.field(item.getType(), "a");
+        final Field moduleIndex = host.field(activity.getDeclaringClass(), "mModuleIndex");
         final Gate gate = new Gate(camera, activity, departed, wait,
                 cannotOpen, thumbnail, item, uri, click);
-        final M3SaveCompletion261 m3 = new M3SaveCompletion261(host, gate::saved, LatestPhotoHooks::sameImage);
-        final M3CaptureSession m3Session = new M3CaptureSession(host);
+        final SaveBindings bindings = new SaveBindings(host, module, captureCallback, item.getType());
+        final M3SaveCompletion261 m3 = new M3SaveCompletion261(host, bindings, gate::saved, LatestPhotoHooks::sameImage);
         if (start.getReturnType() != boolean.class || click.getReturnType() != void.class
                 || pause.getReturnType() != void.class || dispatch.getReturnType() != void.class
                 || activity.getReturnType() != Optional.class || departed.getReturnType() != boolean.class
                 || wait.getReturnType() != boolean.class || cannotOpen.getReturnType() != boolean.class
-                || thumbnail.getReturnType() != host.type("E1.f5")
-                || item.getType() != host.type("E1.a5") || uri.getType() != Uri.class
+                || !thumbnail.getDeclaringClass().isAssignableFrom(camera) || uri.getType() != Uri.class
                 || !Activity.class.isAssignableFrom(camera)) {
             throw new NoSuchMethodException("F26 capture/thumbnail/gallery contract");
         }
@@ -96,6 +99,36 @@ public final class LatestPhotoHooks {
                 });
             }
         };
+    }
+
+    /** The capture callback defines both the task and its accompanying capture parameters. */
+    public static final class SaveBindings {
+        public final Class<?> thumbnail;
+        public final Method captureStart, normal, parallel, preview, insert, update, publish, post;
+
+        SaveBindings(Host h, Class<?> module, Class<?> captureCallback, Class<?> thumbnail)
+                throws ReflectiveOperationException {
+            this.thumbnail = thumbnail;
+            Method callback = null;
+            for (Method m : captureCallback.getDeclaredMethods()) {
+                if (!m.getName().equals("onCaptureStart")) continue;
+                Class<?>[] args = m.getParameterTypes();
+                if (args.length == 2 && m.getReturnType() == args[0]) {
+                    if (callback != null) throw new NoSuchMethodException("Ambiguous onCaptureStart task callback");
+                    callback = m;
+                }
+            }
+            if (callback == null) throw new NoSuchMethodException("Missing onCaptureStart task callback");
+            captureStart = h.method(module, callback.getName(), callback.getParameterTypes());
+            Class<?> task = callback.getReturnType();
+            normal = h.method(BuildInfo.LP_NORMAL_OWNER, BuildInfo.LP_NORMAL_METHOD, task);
+            parallel = h.method(BuildInfo.LP_PARALLEL_OWNER, BuildInfo.LP_PARALLEL_METHOD, task);
+            preview = h.method(BuildInfo.LP_PREVIEW_OWNER, BuildInfo.LP_PREVIEW_METHOD, task);
+            insert = h.method(BuildInfo.LP_INSERT_OWNER, BuildInfo.LP_INSERT_METHOD);
+            update = h.method(BuildInfo.LP_UPDATE_OWNER, BuildInfo.LP_UPDATE_METHOD);
+            publish = h.method(BuildInfo.LP_PUBLISH_OWNER, BuildInfo.LP_PUBLISH_METHOD, thumbnail, boolean.class);
+            post = h.method(BuildInfo.LP_POST_OWNER, BuildInfo.LP_POST_METHOD, thumbnail, boolean.class);
+        }
     }
 
     static boolean sameImage(Uri a, Uri b) {

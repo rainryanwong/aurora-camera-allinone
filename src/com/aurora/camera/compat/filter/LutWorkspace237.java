@@ -1,4 +1,5 @@
 package com.aurora.camera.compat.filter;
+import com.aurora.camera.compat.BuildInfo;
 
 import com.aurora.camera.diagnostics.HookDiagnostics;
 
@@ -6,6 +7,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Log;
 import com.aurora.camera.compat.Host;
+import com.aurora.camera.compat.FilterContract;
 import com.aurora.camera.compat.StrictHook;
 import java.io.File;
 import java.io.IOException;
@@ -30,19 +32,19 @@ public final class LutWorkspace237 {
         host=h;this.runtime=runtime;w=new FilterWorkspace215(h,runtime);
         bind=h.method("com.android.camera.features.mode.capture.d","f",int.class);
         reload=h.method("com.android.camera.features.mode.capture.d","Q",int.class,Context.class,java.util.concurrent.ConcurrentHashMap.class);
-        initialize=h.method("v2.U","e",int.class);cloudInitialize=h.method("v2.U","d",int.class,Map.class);
+        initialize=h.method(BuildInfo.WS_APPLY_OWNER,"e",int.class);cloudInitialize=h.method(BuildInfo.WS_APPLY_OWNER,BuildInfo.WS_APPLY_METHOD,int.class,Map.class);
         repository=h.method("g2.a","a");component=h.method("Xh.b","x",Class.class);filterType=h.type("r2.t");
-        componentItems=h.method("r2.a","getItems");items=h.field("com.android.camera.data.data.c","mItems");category=h.field("r2.a","a");capabilities=h.field("v2.U","b");
+        componentItems=h.method("r2.a","getItems");items=h.field("com.android.camera.data.data.c","mItems");category=h.field("r2.a","a");capabilities=h.field(BuildInfo.WS_APPLY_OWNER,"b");
         controller=h.method("com.xiaomi.camera.effect.EffectController","u");catalog=h.method("com.xiaomi.camera.effect.EffectController","q",int.class);infoId=h.method("i3.b","a");
-        mapperProvider=h.field("i2.a","a");mapperGet=h.method("i2.b","c");map=h.method("j2.d","j",int.class,ArrayList.class,h.type("l9.g"));
+        mapperProvider=h.field("i2.a","a");mapperGet=h.method("i2.b","c");map=h.method(BuildInfo.WS_MAPPER_OWNER,BuildInfo.WS_MAPPER_METHOD,int.class,ArrayList.class,h.type("l9.g"));
         itemValue=h.field("com.android.camera.data.data.d","r");itemName=h.field("com.android.camera.data.data.d","l");itemLabel=h.field("com.android.camera.data.data.d","o");
         root=h.method("U9.a","getWorkspaceDir");rowType=h.method("U9.a","n");
-        create=h.method("U9.S","f",String.class,Class.class,String.class,boolean.class,String.class,String.class,int.class,boolean.class,String[].class);
-        parse=h.method("U9.S","N",int.class,String.class,Class.class,String.class);delete=h.method("U9.S","L",boolean.class);
-        parameters=h.field("U9.S","e");binding=h.field("com.android.camera.features.mode.capture.e","M");displayName=h.field("U9.S","l");
-        componentKey=h.method("v2.U","getKey",int.class);parameter=h.method("U9.S","H",String.class);
+        create=h.method(BuildInfo.FILTER_ROW,"f",String.class,Class.class,String.class,boolean.class,String.class,String.class,int.class,boolean.class,String[].class);
+        parse=h.method(BuildInfo.FILTER_ROW,BuildInfo.FILTER_PARSE_METHOD,int.class,String.class,Class.class,String.class);delete=h.method(BuildInfo.FILTER_ROW,BuildInfo.WS_DELETE_METHOD,boolean.class);
+        parameters=h.field(BuildInfo.FILTER_ROW,"e");binding=FilterContract.fieldOfType(h.type("com.android.camera.features.mode.capture.e"),h.type("com.android.camera.data.data.d"));displayName=h.field(BuildInfo.FILTER_ROW,"l");
+        componentKey=h.method(BuildInfo.WS_APPLY_OWNER,"getKey",int.class);parameter=h.method(BuildInfo.FILTER_ROW,BuildInfo.WS_PARAM_METHOD,String.class);
         createNative=h.method("com.android.camera.features.mode.capture.d","M",int.class,Context.class,String.class,int.class,h.type("com.android.camera.data.data.d"));
-        unsupported=h.method("si.f","h",int.class,String.class);retainUnsupported=h.method("F6.a","v");
+        unsupported=h.method(BuildInfo.WS_ATTR_OWNER,"h",int.class,String.class);retainUnsupported=h.method(BuildInfo.WS_NETWORK_OWNER,BuildInfo.WS_NETWORK_METHOD);
     }
     private boolean eligible(Object workspace,int mode){return mode==163&&w.camStyle.isInstance(workspace)&&w.front.isInstance(workspace)==w.frontFacing()&&!w.raw(workspace).isEmpty();}
     public int ownedSlot(Object workspace,Object row){

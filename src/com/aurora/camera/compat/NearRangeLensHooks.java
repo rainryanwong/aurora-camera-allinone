@@ -34,7 +34,7 @@ final class NearRangeLensHooks implements HookPlan {
     private static final String DEVICE_OWNER = STATE + ".owner";
     private static final int UPDATE_FALLBACK = 77;
     private static final int DIRECT_ZOOM = 25;
-    private static final int NATIVE_NEAR_CLICK = 12;
+    private static final int NATIVE_NEAR_CLICK = Integer.parseInt(BuildInfo.NEAR_CLICK_CASE);
     private static final int DEFAULT_ENTER_CM = 15;
     private static final int DEFAULT_EXIT_CM = 25;
     private static final int MIN_ENTER_CM = 10;
@@ -68,43 +68,45 @@ final class NearRangeLensHooks implements HookPlan {
         dialogs = new MiuixDialogs(host);
         sliders = new MiuixSeekBar241(host);
         ui = new NearRangeUi(host);
-        String module = "com.android.camera.module.u";
+        Class<?> module = host.type("com.android.camera.module.Camera2Module").getMethod("onPreviewMetaDataUpdate", CaptureResult.class).getDeclaringClass();
+        boolean legacy = BuildInfo.LEGACY_CAMERA;
+        String manager = legacy ? "k6.e" : "k6.f";
         String zoom = "h9.a";
         settings = host.method("com.android.camera.fragment.settings.common.AutoFallbackFragment",
                 "registerPreferenceListener");
-        update = host.method("k6.e", "f1", int.class);
-        managerModule = host.field("k6.e", "b");
-        getDevice = host.method("k6.e", "T");
-        setFallbackDisabled = host.method("l9.y0", "r0", boolean.class);
+        update = host.method(manager, "f1", int.class);
+        managerModule = host.field(manager, "b");
+        getDevice = host.method(manager, legacy ? "T" : "S");
+        setFallbackDisabled = host.method(BuildInfo.NEAR_SET_OWNER, BuildInfo.NEAR_SET_METHOD, boolean.class);
         capabilities = host.method("l9.a", "q");
         physicalIds = host.method("l9.g", "J");
-        supported = host.method("l9.h", "o5", host.type("l9.g"));
-        registry = host.method("v6.f", "R");
-        teleId = host.method("v6.f", "q");
-        zoomRange = host.method(zoom, "H0");
-        streetMode = host.method("com.android.camera.module.c0", "l", int.class);
+        supported = host.method("l9.h", legacy ? "o5" : "p5", host.type("l9.g"));
+        registry = host.method(BuildInfo.LENS_PROVIDER_OWNER, BuildInfo.LENS_PROVIDER_METHOD);
+        teleId = host.method(BuildInfo.LENS_PROVIDER_OWNER, "q");
+        zoomRange = host.method(zoom, legacy ? "H0" : "L0");
+        streetMode = host.method(legacy ? "com.android.camera.module.c0" : "com.android.camera.module.Z", "l", int.class);
         deviceConfig = host.field("Pe.b$b", "a");
         streetTable = host.method("Pe.b", "f");
-        wideFinder = host.method("com.android.camera.data.data.n", "A");
+        wideFinder = host.method(legacy ? "com.android.camera.data.data.n" : "com.android.camera.data.data.l", "A");
         streetZoom = host.field("Re.b", "b");
         finderZoom = host.field("Re.b", "a");
         streetRing = host.method("R6.H1", "a");
-        selectFocal = host.method("R6.H1", "Yl", int.class, int.class);
-        focalLength = host.method("com.android.camera.data.data.n", "k", float.class, int.class);
+        selectFocal = host.method("R6.H1", legacy ? "Yl" : "hm", int.class, int.class);
+        focalLength = host.method(legacy ? "com.android.camera.data.data.n" : "com.android.camera.data.data.l", "k", float.class, int.class);
         preview = host.method(module, "onPreviewMetaDataUpdate", CaptureResult.class);
         inactive = host.method(module, "onInactive");
-        nativeEnabled = host.method("com.android.camera.data.data.x", "q0");
-        photoEnabled = host.method("com.android.camera.data.data.i", "X0", int.class);
-        nearClick = host.method("H4.x", "accept", Object.class);
-        clickKind = host.field("H4.x", "a");
+        nativeEnabled = host.method(legacy ? "com.android.camera.data.data.x" : "com.android.camera.data.data.v", "q0");
+        photoEnabled = host.method(legacy ? "com.android.camera.data.data.i" : "com.android.camera.data.data.g", "X0", int.class);
+        nearClick = host.method(BuildInfo.NEAR_CLICK_OWNER, BuildInfo.NEAR_CLICK_METHOD, Object.class);
+        clickKind = host.field(BuildInfo.NEAR_CLICK_OWNER, "a");
         moduleIndex = host.method(module, "getModuleIndex");
 
         alive = host.method(module, "isDeviceAndModuleAlive");
         busy = host.method("com.android.camera.module.Camera2Module", "isDoingAction");
         getZoom = host.method(module, "getZoomManager");
-        ratio = host.method(zoom, "e1");
-        changeZoom = host.method(zoom, "y0", float.class, int.class);
-        saveZoom = host.method("com.android.camera.data.data.F", "D0", float.class, int.class);
+        ratio = host.method(zoom, legacy ? "e1" : "i1");
+        changeZoom = host.method(zoom, legacy ? "y0" : "C0", float.class, int.class);
+        saveZoom = host.method(legacy ? "com.android.camera.data.data.F" : "com.android.camera.data.data.D", "D0", float.class, int.class);
     }
 
     @Override public String id() {

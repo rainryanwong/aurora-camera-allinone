@@ -9,14 +9,13 @@ import java.lang.reflect.Method;
 
 /** Aligns the native director monitoring icons with the landscape alert row. */
 final class DirectorLandscape implements HookPlan {
-    private static final int DIRECTOR_BUTTON_SIZE = 0x7f071856; // eae, native DISP and guide box
 
     private final Method createLandscapeControls;
     private final Field landscapeControls;
 
     private DirectorLandscape(Host host) throws ReflectiveOperationException {
-        createLandscapeControls = host.method("z4.E", "Jb", LinearLayout.class, int.class);
-        landscapeControls = host.field("z4.n", "d");
+        createLandscapeControls = host.method(BuildInfo.DIRECTOR_LANDSCAPE_OWNER, BuildInfo.DIRECTOR_LANDSCAPE_METHOD, LinearLayout.class, int.class);
+        landscapeControls = host.field(BuildInfo.DIRECTOR_CONTROL_CLASS, "d");
     }
 
     static HookPlan prepare(Host host) throws ReflectiveOperationException {
@@ -33,7 +32,7 @@ final class DirectorLandscape implements HookPlan {
                 if (param.hasThrowable() || param.getResult() == null) return;
                 LinearLayout controls = (LinearLayout) landscapeControls.get(param.getResult());
                 if (controls == null || controls.getChildCount() == 0) return;
-                int size = controls.getResources().getDimensionPixelSize(DIRECTOR_BUTTON_SIZE);
+                int size = DirectorResources.monitorSize(controls);
                 for (int index = 0; index < controls.getChildCount(); index++) {
                     ImageView control = (ImageView) controls.getChildAt(index);
                     LinearLayout.LayoutParams position = (LinearLayout.LayoutParams) control.getLayoutParams();

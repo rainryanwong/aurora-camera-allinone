@@ -1,6 +1,7 @@
 package com.aurora.camera.compat.classic;
 
 import android.util.Log;
+import com.aurora.camera.compat.BuildInfo;
 import com.aurora.camera.compat.Host;
 import de.robv.android.xposed.XposedHelpers;
 import java.lang.ref.WeakReference;
@@ -13,15 +14,17 @@ import java.util.Map;
 public final class ClassicPreview241 {
     private static final String MODEL="aurora.classic240.nativeModel";
     private final Method effect,engine,post,request;
-    private final Field viewRef,pool,renderers,cvKind,token,bitmap,rebuild;
+    private final Object cvKind;
+    private final boolean reasonFirst=BuildInfo.CS_POST_REASON_FIRST;
+    private final Field viewRef,pool,renderers,token,bitmap,rebuild;
     private final Class<?> classic;
     public ClassicPreview241(Host host)throws ReflectiveOperationException{
         effect=host.method("com.xiaomi.camera.effect.EffectController","u");
         viewRef=host.field("com.xiaomi.camera.effect.EffectController","V");
-        engine=host.method("Iu.v","Z0");
-        post=host.method("Iu.s","w",Runnable.class,String.class);
-        request=host.method("Iu.v","requestRender");
-        pool=host.field("Iu.s","G");renderers=host.field("Tu.y","a");cvKind=host.field("Ku.d","o");
+        engine=host.method(BuildInfo.CS_VIEW_ENGINE_OWNER,BuildInfo.CS_VIEW_ENGINE_METHOD);
+        post=host.method(BuildInfo.CS_POST_OWNER,BuildInfo.CS_POST_METHOD,reasonFirst?String.class:Runnable.class,reasonFirst?Runnable.class:String.class);
+        request=host.method(BuildInfo.CS_VIEW_ENGINE_OWNER,"requestRender");
+        pool=host.field(BuildInfo.CS_ENGINE,BuildInfo.CS_POOL_FIELD);renderers=host.field(BuildInfo.CS_POOL,"a");cvKind=Enum.valueOf(host.type("Ku.d").asSubclass(Enum.class),"RENDERER_CV_FILTER");
         token=host.field("Tu.h","D");bitmap=host.field("Tu.h","J");rebuild=host.field("Tu.h","N");
         classic=host.type("Tu.c");
     }
@@ -62,7 +65,7 @@ public final class ClassicPreview241 {
         if(view==null){Log.i("AuroraPreview241","refresh_deferred reason="+reason+" state=no_view");return false;}
         final Object target=invoke(engine,view);
         if(target==null){Log.i("AuroraPreview241","refresh_deferred reason="+reason+" state=no_engine");return false;}
-        invoke(post,target,(Runnable)()->{
+        Runnable refresh=()->{
             Object active=view();
             if(active!=view||invoke(engine,active)!=target){
                 Log.i("AuroraPreview241","refresh_deferred reason="+reason+" state=engine_replaced");return;
@@ -70,7 +73,7 @@ public final class ClassicPreview241 {
             try{
                 // Iu.v.V0 is an add-local-renderer API, so use the existing pool map instead.
                 Map<?,?> existing=(Map<?,?>)renderers.get(pool.get(target));
-                Object renderer=existing.get(cvKind.get(null));
+                Object renderer=existing.get(cvKind);
                 if(renderer==null){Log.i("AuroraPreview241","refresh_deferred reason="+reason+" state=no_classic_renderer");return;}
                 if(!classic.isInstance(renderer))throw new IllegalStateException("Unexpected native classic renderer "+renderer.getClass());
                 if(reloadLut){token.set(renderer,null);bitmap.set(renderer,null);}
@@ -79,7 +82,9 @@ public final class ClassicPreview241 {
                 if(applied!=null)applied.run();
                 Log.i("AuroraPreview241","refresh_applied reason="+reason+" renderer="+renderer.getClass().getName()+" reloadLut="+reloadLut+" rebuildSdk="+rebuildSdk+" thread="+Thread.currentThread().getName());
             }catch(IllegalAccessException failure){throw new IllegalStateException(failure);}
-        },"AuroraPreview241:"+reason);
+        };
+        String label="AuroraPreview241:"+reason;
+        if(reasonFirst)invoke(post,target,label,refresh);else invoke(post,target,refresh,label);
         return true;
     }
 }

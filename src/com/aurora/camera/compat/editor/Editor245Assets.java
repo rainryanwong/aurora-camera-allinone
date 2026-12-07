@@ -74,7 +74,7 @@ public final class Editor245Assets {
         if (!group.equals("color_chart") && !group.equals("signature")) throw new IOException("Unexpected editor watermark group");
         return group;
     }
-    private static StructStat stat(File target) throws IOException {
+    public static StructStat stat(File target) throws IOException {
         try { return Os.stat(target.getPath()); }
         catch (ErrnoException error) {
             if (error.errno == OsConstants.ENOENT) return null;
@@ -82,7 +82,7 @@ public final class Editor245Assets {
         }
     }
 
-    private static boolean sameFile(StructStat known, StructStat current) {
+    public static boolean sameFile(StructStat known, StructStat current) {
         return known != null && current != null
                 && known.st_dev == current.st_dev && known.st_ino == current.st_ino && known.st_size == current.st_size
                 && known.st_mtim.equals(current.st_mtim) && known.st_ctim.equals(current.st_ctim);

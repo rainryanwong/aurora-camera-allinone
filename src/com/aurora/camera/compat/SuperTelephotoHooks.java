@@ -21,9 +21,9 @@ public final class SuperTelephotoHooks {
         Method supported=h.method("l9.h","P3",capabilities),force=h.method("l9.h","Q3",capabilities),threshold=h.method(capabilities,"s0");
         // R's raw DEX prototype is (Ljava/lang/Object;)V; the decompiler
         // displays its cast to the configuration type instead.
-        Method initialize=h.method("r2.V","R",Object.class);
-        Method detector=h.method("s6.p0","initAndGetPriorCondition");
-        Class<?> configType=h.type("r2.V");
+        Method initialize=h.method(BuildInfo.SDSR_OPTIONS_OWNER,BuildInfo.SDSR_OPTIONS_METHOD,Object.class);
+        Method detector=h.method(BuildInfo.SDSR_DETECT_OWNER,BuildInfo.SDSR_DETECT_METHOD);
+        Class<?> configType=initialize.getDeclaringClass();
         Class<?> componentType=h.type("com.android.camera.data.data.c");
         Method defaultValue=h.method(configType,"getDefaultValue",int.class);
         Method getValue=h.method(componentType,"getComponentValue",int.class);

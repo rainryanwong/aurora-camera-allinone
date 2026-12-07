@@ -12,6 +12,7 @@ import java.util.Set;
 
 /** Reads the OEM filename-encoded workspace without loading or rebinding it. */
 public final class RecipeCatalog219 {
+    public static final int MAX_USER_RECIPES = 512;
     public static final String[] COLORS={"tone","color_tone","color_temp","texture","vibrance","noise","soft_light","vignette"};
     public static final int ORIGINAL=66048;
     public static final class Recipe {

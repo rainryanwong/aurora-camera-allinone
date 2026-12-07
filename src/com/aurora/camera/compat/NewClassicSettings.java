@@ -7,14 +7,11 @@ import android.util.Log;
 import android.widget.Toast;
 import com.aurora.camera.compat.ui.NativePreferences240;
 import de.robv.android.xposed.XposedHelpers;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import java.lang.reflect.Proxy;
-import java.nio.charset.StandardCharsets;
 
 final class NewClassicSettings {
     private static final String KEY = "aurora_new_classic";
-    private static final String SUMMARY = "相比旧版，新版在 HDR 照片中可分别调整红、绿、蓝三色的高光亮度，让霓虹灯等明亮色彩保留更多层次。此为实验性开关，可能部分场景存在问题。";
+    private static final String SUMMARY = "Xiaomi18 Pro系列风味版新徕卡经典。照片格式需设置为JPG，保持HDR开启，推荐普通拍照模式下拍摄，效果最佳。此为实验性开关，部分场景可能存在问题。";
     private static final String CONTROL = "/system/bin/sh /data/adb/modules/camera68_aurora_allinone/classic/control.sh ";
     private static boolean requesting; // Settings callbacks run on the main thread.
 
@@ -33,7 +30,8 @@ final class NewClassicSettings {
             XposedHelpers.setObjectField(row, "e", Proxy.newProxyInstance(host.loader, new Class<?>[]{listener}, (proxy, method, args) -> {
                 if (method.getDeclaringClass() == Object.class) return Options229.objectMethod(proxy, method.getName(), args);
                 if (!method.getName().equals("onPreferenceChange")) throw new IllegalStateException(method.toString());
-                if (!requesting) request(context, args[0], (Boolean) args[1]);
+                Object preference = args[0];
+                request(context, (Boolean) args[1], () -> refresh(preference));
                 return false;
             }));
             XposedHelpers.callMethod(group, "j0", row);
@@ -50,31 +48,34 @@ final class NewClassicSettings {
     }
 
     private static void refresh(Object row) {
-        Class<?> properties = type("android.os.SystemProperties", null);
-        String state = (String) XposedHelpers.callStaticMethod(properties, "get", "sys.aurora.classic.enabled");
-        boolean failed = state.startsWith("failed-");
-        boolean ready = state.equals("0") || state.equals("1") || failed;
+        String state = state();
         XposedHelpers.callMethod(row, "setChecked", state.equals("1"));
-        XposedHelpers.callMethod(row, "Y", ready && !requesting);
-        XposedHelpers.callMethod(row, "c0", failed ? "上次启动失败，可重新开启。详情见模块运行诊断。" : ready ? SUMMARY : "新徕卡经典正在准备或暂时不可用。");
+        XposedHelpers.callMethod(row, "Y", available(state));
+        XposedHelpers.callMethod(row, "c0", "manual-off".equals(state) ? "已在 WebUI 挂载管理中停用。" :
+                state.startsWith("failed-") ? "新徕卡经典上次启动失败。可重新开启，或到模块 WebUI 的运行诊断查看原因。" :
+                available(state) ? SUMMARY : "新徕卡经典正在准备或暂时不可用。");
     }
 
-    private static void request(Context context, Object row, boolean enable) {
+    static String state() {
+        return (String) XposedHelpers.callStaticMethod(type("android.os.SystemProperties", null), "get", "sys.aurora.classic.enabled");
+    }
+
+    static boolean available(String state) {
+        return !requesting && ("1".equals(state) || "0".equals(state) || state.startsWith("failed-"));
+    }
+
+    static void request(Context context, boolean enable, Runnable refresh) {
+        if (!available(state())) {
+            refresh.run();
+            return;
+        }
         requesting = true;
-        XposedHelpers.callMethod(row, "Y", false);
-        Toast.makeText(context, "正在切换徕卡经典。首次加载时相机可能关闭，加载后可快速切换。", Toast.LENGTH_LONG).show();
+        refresh.run();
+        Toast.makeText(context, "正在切换新徕卡经典，首次加载时相机可能暂时关闭。", Toast.LENGTH_LONG).show();
         new Thread(() -> {
             String failure = null;
             try {
-                Process proc = new ProcessBuilder("su", "-c", CONTROL + (enable ? "enable" : "disable"))
-                    .redirectErrorStream(true).start();
-                ByteArrayOutputStream output = new ByteArrayOutputStream();
-                try (InputStream in = proc.getInputStream()) {
-                    byte[] buffer = new byte[1024];
-                    int count;
-                    while ((count = in.read(buffer)) != -1) output.write(buffer, 0, count);
-                }
-                if (proc.waitFor() != 0) throw new java.io.IOException(output.toString(StandardCharsets.UTF_8.name()));
+                RootCameraSwitch.run(CONTROL + (enable ? "enable" : "disable"));
             } catch (java.io.IOException | InterruptedException error) {
                 if (error instanceof InterruptedException) Thread.currentThread().interrupt();
                 failure = error.toString();
@@ -83,8 +84,8 @@ final class NewClassicSettings {
             String error = failure;
             new Handler(Looper.getMainLooper()).post(() -> {
                 requesting = false;
-                refresh(row);
-                if (error != null) Toast.makeText(context, "切换失败，请检查 Root 授权和模块日志。", Toast.LENGTH_LONG).show();
+                refresh.run();
+                if (error != null) Toast.makeText(context, "新经典切换失败，请检查相机 Root 权限", Toast.LENGTH_SHORT).show();
             });
         }, "AuroraClassicSwitch").start();
     }

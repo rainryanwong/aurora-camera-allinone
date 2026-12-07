@@ -13,33 +13,24 @@
 </head>
 <body>
   <main>
+    <div id="home-page">
     <header class="hero">
       <p id="module-version">Xiaomi 14 Ultra</p>
       <h1>相机模块</h1>
     </header>
 
+    <button id="open-faq" class="tool-link faq-link" type="button" aria-haspopup="dialog" aria-controls="faq-dialog">常见问题</button>
     <section class="log-card" aria-labelledby="log-title">
       <div class="log-icon" aria-hidden="true"><span></span></div>
       <h2 id="log-title">相机日志</h2>
       <button id="save-camera" class="primary" type="button">保存相机日志</button>
-      <p class="log-description">遇到相机异常后，保存最近 5 分钟内仍在缓冲区的相机日志到 Download</p>
+      <p class="log-description">遇到相机异常后，保存最近 15 分钟内仍在系统缓冲区的相机日志到 Download</p>
       <p id="camera-message" class="notice" role="status" hidden></p>
     </section>
 
-    <section class="log-card" aria-labelledby="preview-title">
-      <h2 id="preview-title">预览逐帧诊断</h2>
-      <p class="log-description">开始后回到相机。遇到异常，在通知栏点「标记异常」，继续取景几秒，再回来导出。</p>
-      <p class="log-description">保留标记前最近约 60 秒和标记后 5 秒的参数。也可以手动停止并导出已记录的数据。单次采集最多 10 分钟。</p>
-      <p id="preview-state" class="notice" role="status">已关闭</p>
-      <div class="preview-actions">
-        <button id="preview-toggle" class="primary" type="button">开始采集</button>
-        <button id="preview-export" class="secondary" type="button" disabled>导出到 Download</button>
-      </div>
-      <button id="preview-permission" class="secondary" type="button" hidden>打开通知设置</button>
-      <p id="preview-message" class="notice" role="status" hidden></p>
-    </section>
+    <a id="open-preview" class="tool-link" href="#preview">预览逐帧诊断<span id="preview-summary"></span></a>
 
-    <section class="diagnostics" aria-labelledby="diagnostics-title">
+    <section id="diagnostics" class="diagnostics" aria-labelledby="diagnostics-title">
       <header class="section-head">
         <div>
           <h2 id="diagnostics-title">模块运行诊断</h2>
@@ -50,11 +41,20 @@
       <div class="panel summary">
         <div><strong id="registered">—</strong><span>已注册</span></div>
         <div><strong id="ran">—</strong><span>已触发</span></div>
-        <div><strong id="errors">—</strong><span>异常</span></div>
+        <div><strong id="errors">—</strong><span>当前异常</span></div>
       </div>
       <p id="status-message" class="notice" role="status" hidden></p>
       <button id="export" class="secondary export" type="button">导出诊断日志</button>
       <p id="export-message" class="notice" role="status" hidden></p>
+      <details class="fault-notification">
+        <summary>异常通知</summary>
+        <p class="log-description">同一异常每 24 小时最多提醒一次，不同异常的通知至少间隔 6 小时。其余异常仍可在诊断页查看。手动测试通知可随时发送。</p>
+        <div class="error-action">
+          <button id="test-notification" class="secondary" type="button">测试异常通知</button>
+          <button id="fault-permission" class="secondary" type="button" hidden>打开通知设置</button>
+        </div>
+        <p id="fault-message" class="notice" role="status" hidden></p>
+      </details>
       <div class="filters" role="group" aria-label="筛选诊断结果">
         <button type="button" data-filter="all" aria-pressed="true">全部</button>
         <button type="button" data-filter="error" aria-pressed="false">有异常</button>
@@ -62,7 +62,68 @@
       </div>
       <div id="results"></div>
     </section>
+    </div>
+    <section id="preview-page" hidden aria-labelledby="preview-title">
+      <a id="preview-back" class="back-link" href="#">‹ 返回相机模块</a>
+      <header class="hero"><h1 id="preview-title" tabindex="-1">预览逐帧诊断</h1></header>
+      <div class="log-card">
+        <p class="log-description">开始采集后回到相机。取景出现异常时，在通知栏点「标记异常」，继续取景 5 秒，再回来导出。</p>
+        <p class="log-description">保留标记前最近约 60 秒和标记后 5 秒的参数。也可以手动停止并导出。单次采集最多 10 分钟。</p>
+        <p id="preview-state" class="notice" role="status">正在读取采集状态…</p>
+        <div class="preview-actions">
+          <button id="preview-toggle" class="primary" type="button" disabled>开始采集</button>
+          <button id="preview-export" class="secondary" type="button" disabled>导出到 Download</button>
+        </div>
+        <button id="preview-permission" class="secondary" type="button" hidden>打开通知设置</button>
+        <button id="preview-retry" class="secondary" type="button" hidden>重新读取状态</button>
+        <p id="preview-message" class="notice" role="status" hidden></p>
+      </div>
+    </section>
+    <section id="mount-page" hidden aria-labelledby="mount-title">
+      <header class="hero"><h1 id="mount-title" tabindex="-1">挂载管理</h1></header>
+      <p class="mount-intro">相机无法打开时，可先停用最近启用或与其他模块冲突的适配。每项设置的生效时间见下方。</p>
+      <p id="mount-message" class="notice" role="status" hidden></p>
+      <div id="mount-list"></div>
+      <button id="mount-refresh" class="secondary" type="button">重新读取</button>
+    </section>
   </main>
+  <nav id="page-nav" aria-label="模块页面">
+    <a href="#" id="nav-home">运行诊断</a>
+    <a href="#mounts" id="nav-mount">挂载管理</a>
+  </nav>
+  <dialog id="faq-dialog" aria-labelledby="faq-title">
+    <form class="dialog-body" method="dialog">
+      <h2 id="faq-title">常见问题</h2>
+      <div class="faq-content" tabindex="0" aria-label="常见问题正文">
+        <h3>刷入前要准备什么？</h3>
+        <p>本模块适用于 Xiaomi 14 Ultra（aurora），需要同时满足 Android 16 及以上、澎湃 OS 3.0 及以上。当前推荐系统版本为澎湃 OS 3.0.308.0 或 4.0.2.0。</p>
+        <p>请先安装官方原版「相册编辑」，推荐版本为 2.11.10.0.3。澎湃 OS 3 另适配 2.4.0.4.3、2.4.0.5.2；澎湃 OS 4 请使用推荐版本。其他版本可能影响编辑功能。</p>
+        <h3>用哪个管理器？怎样刷入？</h3>
+        <p>支持 KernelSU、Magisk 和 APatch，优先推荐 KernelSU；也兼容 OverlayFS 元模块。临时 Root 环境尚待验证。请先启用 LSPosed 或 Vector，让相机和相册编辑的修改能通过框架生效。</p>
+        <p>只需在 Root 管理器刷入「Xiaomi 14 Ultra（6.8相机移植）」All in One 整包。安装器会自动安装以下三个组件，并为当前框架启用组件、勾选对应作用域。安装成功后重启手机即可使用。</p>
+        <ul>
+          <li>6.8Cam 原包适配</li>
+          <li>6.8Cam 徕卡一瞬 M3-Bridge</li>
+          <li>6.8Cam 实况运镜</li>
+        </ul>
+        <h3>哪些模块可能冲突？</h3>
+        <p>安装器会检测常见冲突。遇到异常时，可按受影响的功能逐项检查，临时停用重叠功能，再按模块要求重启并复试。</p>
+        <ul>
+          <li>PrometheusCam：检查 Root 和框架两侧的主模块、原色、暗角自定义和 M3 组件，包括 V5.1 及以下版本、NRV 系列和 Phoenix 系列。</li>
+          <li>MiCamOS1Revive：挂载 OS1 算法文件时，可能与原色冲突。</li>
+          <li>群内早期发布的 DCG16：可能与新徕卡经典冲突。</li>
+          <li>其他会挂载或修改相机、相册编辑的模块，包括 HyperCeiler 中作用于这两个应用的功能。</li>
+          <li>机型伪装模块：相机可能因机型不匹配而自动关闭。</li>
+        </ul>
+        <h3>更新系统后，相机打不开怎么办？</h3>
+        <p>「新徕卡经典（实验性）」和「强制 HDR 开启」需要修改并挂载当前系统的原厂库。系统更新若更换了原厂库，这两项可能失效，严重时相机无法启动。「强制 HDR 开启」在相机设置中没有开关。</p>
+        <p>模块会在连续挂载失败后自动撤销挂载。若相机仍打不开，请进入 WebUI 的「挂载管理」，按实际异常停用「新徕卡经典」或「固定 HDR 底层库」，再重启手机。</p>
+        <h3>反馈问题需要哪些信息？</h3>
+        <p>遇到新徕卡经典、经典暗角自定义、原色或其他相机异常，请尽快在「运行诊断」点「保存相机日志」，保存最近 15 分钟内仍在系统缓冲区的记录。模块自身报错时，再点「导出诊断日志」。反馈时请附日志、系统版本、整包版本、拍摄模式和复现步骤。</p>
+      </div>
+      <button class="secondary" type="submit" autofocus>关闭</button>
+    </form>
+  </dialog>
   <dialog id="feature-dialog" aria-labelledby="feature-title" aria-describedby="feature-description feature-steps">
     <div class="dialog-body">
       <h2 id="feature-title"></h2>

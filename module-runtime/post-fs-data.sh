@@ -3,25 +3,16 @@ MODDIR=${0%/*}
 exec >"$MODDIR/mount.log" 2>&1
 fail() { echo "ERROR: $*"; exit 1; }
 [ ! -f "$MODDIR/disable" ] && [ ! -f "$MODDIR/remove" ] || exit 0
+. "$MODDIR/mount-policy.sh" || fail "mount policy missing"
+mount_policy_snapshot && mount_policy_load || fail "cannot snapshot mount policy"
 . "$MODDIR/root-compat.sh" || fail "root compatibility helper missing"
 root_init || fail "root manager tools unavailable"
 root_log_context
 
-hdr_target=/odm/lib64/hw/camera.xiaomi.so
-hdr_stage="$MODDIR/fixed-hdr.generated.so"
-if ! "$MODDIR/bin/odm-compat" fixed-hdr "$hdr_target" "$hdr_stage.new"; then
-    echo "fixed_hdr_mount=failed: prepare (see preceding error)"
-elif ! chmod 0644 "$hdr_stage.new" || ! chcon u:object_r:vendor_file:s0 "$hdr_stage.new" || ! mv -f "$hdr_stage.new" "$hdr_stage"; then
-    echo "fixed_hdr_mount=failed: stage"
-elif "$BB" mount -o bind "$hdr_stage" "$hdr_target"; then
-    if "$BB" mount -o remount,bind,ro "$hdr_target"; then
-        echo "fixed_hdr_mount=active"
-    else
-        echo "fixed_hdr_mount=failed: read-only remount"
-        "$BB" umount "$hdr_target" || echo "fixed_hdr_mount=failed: rollback"
-    fi
+if mount_allowed hdr; then
+    . "$MODDIR/fixed-hdr.sh" && hdr_activate || echo 'fixed_hdr_mount=failed'
 else
-    echo "fixed_hdr_mount=failed: bind"
+    echo 'fixed_hdr_mount=manual-off'
 fi
 
 # Isolate M3 failures so the independent early activators still run.
@@ -128,26 +119,38 @@ echo "M3 ODM graphs, plugins and assets mounted"
 
 )
 M3_RC=0
-mount_m3 || M3_RC=$?
+if mount_allowed m3; then mount_m3 || M3_RC=$?; else echo 'm3_mount=manual-off'; fi
 echo "m3_activation_exit=$M3_RC"
 
 # Load NaturalTuning selection before provider startup.
 NATURAL_RC=0
-/system/bin/sh "$MODDIR/natural-activate.sh" || NATURAL_RC=$?
+: > "$MODDIR/natural-activation.log"
+if ! mount_allowed natural; then
+    echo 'natural_mount=manual-off'
+elif /system/bin/sh "$MODDIR/natural-activate.sh"; then
+    :
+else
+    NATURAL_RC=$?
+    if [ "$NATURAL_RC" != 20 ] && [ ! -e /dev/aurora_natural ] && [ -z "$(pidof vendor.qti.camera.provider-service_64)" ]; then
+        echo 'Natural activation retry after verified stage cleanup'
+        NATURAL_RC=0
+        /system/bin/sh "$MODDIR/natural-activate.sh" || NATURAL_RC=$?
+    fi
+fi
 echo "natural_activation_exit=$NATURAL_RC; details: $MODDIR/natural-activation.log"
 
 
-if [ "$NATURAL_RC" = 0 ]; then
+if [ "$NATURAL_RC" = 0 ] && mount_allowed natural && mount_allowed opengate; then
     OPEN_GATE_RC=0
     /system/bin/sh "$MODDIR/open-gate-activate.sh" || OPEN_GATE_RC=$?
     echo "open_gate_activation_exit=$OPEN_GATE_RC"
 fi
 # Natural night exposure input compatibility.
 ARCSOFT_NIGHT_RC=0
-/system/bin/sh "$MODDIR/arcsoft-night-activate.sh" || ARCSOFT_NIGHT_RC=$?
+if mount_allowed night; then /system/bin/sh "$MODDIR/arcsoft-night-activate.sh" || ARCSOFT_NIGHT_RC=$?; fi
 echo "arcsoft_night_activation_exit=$ARCSOFT_NIGHT_RC; details: $MODDIR/arcsoft-night-activation.log"
 
 # AUTHVignette: explicitly authorized native exception, independent status.
 AUTH239_RC=0
-/system/bin/sh "$MODDIR/auth239/post-fs-data.sh" || AUTH239_RC=$?
+if mount_allowed auth; then /system/bin/sh "$MODDIR/auth239/post-fs-data.sh" || AUTH239_RC=$?; fi
 echo "auth239_activation_exit=$AUTH239_RC; details: auth239/mount.log"

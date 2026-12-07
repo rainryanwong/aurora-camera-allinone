@@ -14,17 +14,85 @@ import java.util.Map;
 
 /** Exact configuration changes present in the accepted 2.0.1 classes3 DEX. */
 public final class MadridConfigHooks {
-    static final String MADRID = "횕횙횛훘횛횟훘횒횓횀횟횕횓훘횻횗횒횄횟횒";
-    static final String COMMON_FLAGSHIP = "㺶㺺㺸㻻㺸㺼㻻㺱㺰㺣㺼㺶㺰㻻㺭㺼㺴㺺㺸㺼㻻㺖㺺㺸㺸㺺㺻㺓㺹㺴㺲㺦㺽㺼㺥";
 
     private MadridConfigHooks() {}
 
+    /** Select the donor configuration only for the two target device lookups. */
+    static HookPlan deviceRoute(Host host) throws ReflectiveOperationException {
+        Method selector = host.method("Yf.c", "a", String.class);
+        requireReturn(selector, Class.class);
+        Class<?> madrid = (Class<?>) selector.invoke(null, "com.mi.device.Madrid");
+        return new HookPlan() {
+            public String id() { return "madrid-device-route"; }
+            public void install() {
+                HookDiagnostics.hookMethod(selector, new StrictHook() {
+                    @Override protected void before(MethodHookParam param) {
+                        Object name = param.args[0];
+                        if ("com.mi.device.Aurora".equals(name) || "com.mi.device.Aurorapro".equals(name)) {
+                            param.setResult(madrid);
+                        }
+                    }
+                });
+            }
+        };
+    }
+
+    /** Keep the new stock mode order while applying the remaining Aurora device features. */
+    static HookPlan capabilities(Host host) throws ReflectiveOperationException {
+        Method selector=host.method("Yf.c","a",String.class);
+        Class<?> madrid=(Class<?>)selector.invoke(null,"com.mi.device.Madrid");
+        java.util.LinkedHashMap<Method,Object> values=new java.util.LinkedHashMap<>();
+        for(String name:BuildInfo.MADRID_ENABLED.split(",")) values.put(madrid.getMethod(name),true);
+        values.put(madrid.getMethod(BuildInfo.MADRID_PIXEL_TITLE),false);
+        values.put(madrid.getMethod(BuildInfo.MADRID_WM_FAMILY),4);
+        values.put(madrid.getMethod(BuildInfo.MADRID_FUN),3);
+        values.put(madrid.getMethod("Z"),-1);
+        values.put(madrid.getMethod(BuildInfo.MADRID_VLOG_FAMILY),2);
+        values.put(madrid.getMethod(BuildInfo.MADRID_VLOG_ENABLED),true);
+        for(Map.Entry<Method,Object> e:values.entrySet()) {
+            requireReturn(e.getKey(), e.getValue() instanceof Boolean ? boolean.class : int.class);
+        }
+        Method watermark=madrid.getMethod("d"), motion=madrid.getMethod("c0");
+        requireReturn(watermark,SparseArray.class); requireReturn(motion,Map.class);
+        Field name=host.field("Pe.c","h"), ratios=host.field("Re.a","c");
+        return new HookPlan() {
+            public String id() { return "aurora-device-features"; }
+            public void install() {
+                for(Map.Entry<Method,Object> entry:values.entrySet()) {
+                    HookDiagnostics.hookMethod(entry.getKey(),new StrictHook() {
+                        protected void before(MethodHookParam p) {
+                            if(madrid.isInstance(p.thisObject))p.setResult(entry.getValue());
+                        }
+                    });
+                }
+                HookDiagnostics.hookMethod(watermark,new StrictHook() {
+                    @SuppressWarnings("unchecked") protected void after(MethodHookParam p)throws Throwable {
+                        if(p.hasThrowable() || !madrid.isInstance(p.thisObject))return;
+                        SparseArray<String[]> rows=(SparseArray<String[]>)p.getResult();
+                        String[] current=rows.get(0);
+                        if(current!=null && current.length>=2)rows.put(0,new String[]{current[0],((String)name.get(null)).replaceFirst("(?i)^Xiaomi\\s+", "")});
+                    }
+                });
+                HookDiagnostics.hookMethod(motion,new StrictHook() {
+                    @SuppressWarnings("unchecked") protected void after(MethodHookParam p)throws Throwable {
+                        if(!p.hasThrowable() && madrid.isInstance(p.thisObject))applyMotionProfile((Map<String,Object>)p.getResult(),ratios);
+                    }
+                });
+            }
+        };
+    }
+
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
-        final Class<?> madrid = host.type(MADRID);
         final Method selector = host.method("Yf.c", "a", String.class);
         requireReturn(selector, Class.class);
         if (!Modifier.isStatic(selector.getModifiers())) {
             throw new NoSuchMethodException("Yf.c.a(String) must remain static");
+        }
+        // Resolve the OEM configuration names before installing our selector hook.
+        final Class<?> madrid = (Class<?>) selector.invoke(null, "com.mi.device.Madrid");
+        final Class<?> flagship = (Class<?>) selector.invoke(null, "com.mi.device.xiaomi.CommonFlagship");
+        if (!flagship.isAssignableFrom(madrid)) {
+            throw new NoSuchMethodException("Madrid configuration does not inherit CommonFlagship");
         }
         final String[] enabledNames = {
             "M2", "R3", "S3", "T4", "W3", "e4", "p2", "w1", "z3"
@@ -70,8 +138,8 @@ public final class MadridConfigHooks {
         if (modelName.getType() != String.class || !Modifier.isStatic(modelName.getModifiers())) {
             throw new NoSuchFieldException("Pe.c.h must be the static model name String");
         }
-        final Method microfilmFamily = host.method(COMMON_FLAGSHIP, "k1");
-        final Method microfilmEnabled = host.method(COMMON_FLAGSHIP, "m3");
+        final Method microfilmFamily = host.method(flagship, "k1");
+        final Method microfilmEnabled = host.method(flagship, "m3");
         requireReturn(microfilmFamily, int.class);
         requireReturn(microfilmEnabled, boolean.class);
 
@@ -104,18 +172,7 @@ public final class MadridConfigHooks {
                         return new int[] { 163, 186, 162, 225, 256 };
                     }
                 });
-                HookDiagnostics.hookMethod(focalTable, new StrictHook() {
-                    @SuppressWarnings("unchecked")
-                    @Override protected void after(MethodHookParam param) throws Throwable {
-                        if (param.hasThrowable()) return;
-                        SparseArray<Object> result = (SparseArray<Object>) param.getResult();
-                        // J0 also feeds street viewfinder cropping and zoom conversion.
-                        // Keep 1770's 28/35/50 contracts; use Aurora's tele references.
-                        result.put(75, portraitBean.newInstance(2, 75.0f, 75.0f));
-                        result.put(90, portraitBean.newInstance(3, 90.0f, 75.0f));
-                        result.put(135, portraitBean.newInstance(3, 135.0f, 120.0f));
-                    }
-                });
+                installFocalTable(focalTable, portraitBean);
                 HookDiagnostics.hookMethod(rearStops, new ObservedReplacement() {
                     @Override protected Object replaceHookedMethod(MethodHookParam param) {
                         return rearStops();
@@ -139,13 +196,7 @@ public final class MadridConfigHooks {
                         applyMotionProfile(result, beanRatios);
                     }
                 });
-                HookDiagnostics.hookMethod(focalCycles, new StrictHook() {
-                    @SuppressWarnings("unchecked")
-                    @Override protected void after(MethodHookParam param) {
-                        if (param.hasThrowable()) return;
-                        applyCycles((Map<Integer, SparseArray<String[]>>) param.getResult());
-                    }
-                });
+                installCycles(focalCycles);
                 HookDiagnostics.hookMethod(watermark, new StrictHook() {
                     @SuppressWarnings("unchecked")
                     @Override protected void after(MethodHookParam param) throws Throwable {
@@ -169,6 +220,115 @@ public final class MadridConfigHooks {
                 });
             }
         };
+    }
+
+    private static void installFocalTable(Method focalTable, Constructor<?> portraitBean) {
+        HookDiagnostics.hookMethod(focalTable, new StrictHook() {
+            @SuppressWarnings("unchecked")
+            @Override protected void after(MethodHookParam param) throws Throwable {
+                if (param.hasThrowable()) return;
+                SparseArray<Object> result = (SparseArray<Object>) param.getResult();
+                // J0 also feeds street viewfinder cropping and zoom conversion.
+                // Keep 1770's 28/35/50 contracts; use Aurora's tele references.
+                result.put(75, portraitBean.newInstance(2, 75.0f, 75.0f));
+                result.put(90, portraitBean.newInstance(3, 90.0f, 75.0f));
+                result.put(135, portraitBean.newInstance(3, 135.0f, 120.0f));
+            }
+        });
+    }
+
+    private static void installCycles(Method focalCycles) {
+        HookDiagnostics.hookMethod(focalCycles, new StrictHook() {
+            @SuppressWarnings("unchecked")
+            @Override protected void after(MethodHookParam param) {
+                if (param.hasThrowable()) return;
+                applyCycles((Map<Integer, SparseArray<String[]>>) param.getResult());
+            }
+        });
+    }
+
+    static HookPlan modeTables(Host host) throws ReflectiveOperationException {
+        Method select = host.method("Yf.c", "a", String.class);
+        Class<?> madrid = (Class<?>) select.invoke(null, "com.mi.device.Madrid");
+        Method modes = host.method(madrid, "G");
+        Method legendary = host.method(madrid, "i0");
+        requireReturn(modes, int[].class);
+        requireReturn(legendary, int[].class);
+        return new HookPlan() {
+            public String id() { return "aurora-mode-tables"; }
+            public void install() {
+                addModeAfter(modes, 171, 173);
+                addModeAfter(legendary, 225, 256);
+            }
+        };
+    }
+
+    private static void addModeAfter(Method table, int anchor, int extra) {
+        HookDiagnostics.hookMethod(table, new StrictHook() {
+            @Override protected void after(MethodHookParam p) {
+                if (p.hasThrowable()) return;
+                int[] rows = (int[]) p.getResult();
+                int at = rows.length;
+                for (int i = 0; i < rows.length; i++) {
+                    if (rows[i] == extra) return;
+                    if (rows[i] == anchor) at = i + 1;
+                }
+                int[] next = new int[rows.length + 1];
+                System.arraycopy(rows, 0, next, 0, at);
+                next[at] = extra;
+                System.arraycopy(rows, at, next, at + 1, rows.length - at);
+                p.setResult(next);
+            }
+        });
+    }
+
+    static HookPlan zoomTables(Host h) throws ReflectiveOperationException {
+        Method selector = h.method("Yf.c", "a", String.class);
+        Class<?> madrid = (Class<?>) selector.invoke(null, "com.mi.device.Madrid");
+        Method focal = h.method(madrid, "J0");
+        Method rear = h.method(madrid, "X0");
+        Method front = h.method(madrid, "Y0");
+        Method ranges = h.method(madrid, "d1");
+        Method cycles = h.method(madrid, "c1");
+        for (Method table : new Method[] { focal, rear, front, ranges }) requireReturn(table, SparseArray.class);
+        requireReturn(cycles, Map.class);
+        Constructor<?> bean = h.type("Re.b").getDeclaredConstructor(int.class, float.class, float.class);
+        bean.setAccessible(true);
+        return new HookPlan() {
+            public String id() { return "aurora-zoom-tables"; }
+            public void install() {
+                installFocalTable(focal, bean);
+                mergeStops(rear, rearStops());
+                mergeStops(front, frontStops());
+                HookDiagnostics.hookMethod(ranges, new StrictHook() {
+                    @SuppressWarnings("unchecked")
+                    protected void after(MethodHookParam p) {
+                        if (p.hasThrowable()) return;
+                        SparseArray<SparseArray<Float[]>> original = (SparseArray<SparseArray<Float[]>>) p.getResult();
+                        SparseArray<SparseArray<Float[]>> targets = zoomRanges();
+                        for (int i = 0; i < targets.size(); i++) {
+                            int mode = targets.keyAt(i);
+                            SparseArray<Float[]> row = original.get(mode);
+                            row = row == null ? new SparseArray<>() : row.clone();
+                            row.put(0, targets.valueAt(i).get(0));
+                            original.put(mode, row);
+                        }
+                    }
+                });
+                installCycles(cycles);
+            }
+        };
+    }
+
+    private static void mergeStops(Method method, SparseArray<Float[]> targets) {
+        HookDiagnostics.hookMethod(method, new StrictHook() {
+            @SuppressWarnings("unchecked")
+            protected void after(MethodHookParam p) {
+                if (p.hasThrowable()) return;
+                SparseArray<Float[]> original = (SparseArray<Float[]>) p.getResult();
+                for (int i = 0; i < targets.size(); i++) original.put(targets.keyAt(i), targets.valueAt(i).clone());
+            }
+        });
     }
 
     static SparseArray<Float[]> rearStops() {

@@ -1,5 +1,6 @@
 package com.aurora.camera.compat.softlight;
 
+import com.aurora.camera.compat.BuildInfo;
 import android.util.Log;
 import com.aurora.camera.compat.Host;
 import java.lang.ref.WeakReference;
@@ -28,20 +29,20 @@ public final class SoftLightRuntime245 {
         String effect="com.xiaomi.camera.effect.EffectController",tag="com.xiaomi.camera.mivi.filter.MIVIRenderTag";
         controller=h.method(effect,"u");soft=h.method(effect,"y",int.class);filter=h.method(effect,"e0",int.class,int.class);
         picture=h.method(effect,"c");pictureRefresh=h.method(effect,"g0");pictureSoft=h.field("Mu.g","j");
-        attach=h.method(effect,"s0",h.type("Iu.v"));
-        mode=h.field("com.android.camera.module.c0","a");filterId=h.field(effect,"h");degree=h.field(effect,"v");
+        attach=h.method(effect,"s0",h.type(BuildInfo.SOFT_WRITE_OWNER));
+        mode=h.field(BuildInfo.FV_MODE_OWNER,"a");filterId=h.field(effect,"h");degree=h.field(effect,"v");
         version=h.field(effect,"u");color=h.field(effect,"t");view=h.field(effect,"V");kind=h.field("Ku.d","f");
-        params=h.method("si.f","e",int.class,int.class,int.class,boolean.class);
+        params=h.method(BuildInfo.WS_ATTR_OWNER,"e",int.class,int.class,int.class,boolean.class);
         paramName=h.field("Mu.d","b");paramSize=h.field("Mu.d","d");paramVignette=h.field("Mu.d","i");
-        write=h.method("Iu.v","W0",h.type("Ku.d"),Object[].class);toggle=h.method("Iu.v","X0",h.type("Ku.d"),boolean.class);request=h.method("Iu.v","requestRender");
+        write=h.method(BuildInfo.SOFT_WRITE_OWNER,BuildInfo.SOFT_WRITE_METHOD,h.type("Ku.d"),Object[].class);toggle=h.method(BuildInfo.SOFT_TOGGLE_OWNER,BuildInfo.SOFT_TOGGLE_METHOD,h.type("Ku.d"),boolean.class);request=h.method(BuildInfo.SOFT_WRITE_OWNER,"requestRender");
         graph=h.method("Tu.h","e",h.type("Mu.h"));renderParams=h.field("Tu.h","G");softParam=h.field("Mu.d","o");rebuild=h.field("Tu.h","N");
         tagType=h.method(tag,"initType");tagParams=h.method(tag,"initParams");tagSoft=h.field(tag,"mSoftFocusType");tagFilter=h.field(tag,"mFilterId");tagDegree=h.field(tag,"mFilterDegree");tagMask=h.field("com.xiaomi.camera.mivi.common.MIVITag","mType");
-        lookup=h.method("si.f","d",int.class,int.class);save=h.method("com.xiaomi.camera.mivi.filter.MIVILutSaver","saveLutByFilterId",int.class);
+        lookup=h.method(BuildInfo.WS_ATTR_OWNER,"d",int.class,int.class);save=h.method("com.xiaomi.camera.mivi.filter.MIVILutSaver","saveLutByFilterId",int.class);
         types=h.type(effect+"$c").getEnumConstants();
         String[] expected={"NONE","BLACK_SOFT","WHITE_SOFT","SOFT_FOCUS"};
         if(types==null||types.length!=expected.length)throw new IllegalStateException("1770 soft-light enum ABI changed");
         for(int i=0;i<types.length;i++)if(!((Enum<?>)types[i]).name().equals(expected[i]))throw new IllegalStateException("1770 soft-light enum "+i);
-        noFilter=h.field("i3.b","P").getInt(null);
+        noFilter=h.field("i3.b",BuildInfo.WS_NO_FILTER).getInt(null);
         carrier=((Enum<?>)invoke(h.method("o3.d","valueOf",String.class),null,"N_ORIGINAL")).ordinal()|65536;
     }
     public static Object invoke(Method method,Object owner,Object...args){

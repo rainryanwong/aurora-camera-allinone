@@ -12,10 +12,10 @@ public final class NaturalBeautyHooks {
     private NaturalBeautyHooks() {}
 
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
-        Class<?> component = host.type("v2.m0");
+        Class<?> component = host.type(BuildInfo.CAPTURE_BEAUTY_OWNER);
         Class<?> componentBase = host.type("com.android.camera.data.data.c");
         Class<?> profile = host.type("o9.b");
-        final Method parser = host.method(component, "P", String.class);
+        final Method parser = host.method(component, BuildInfo.CAPTURE_BEAUTY_METHOD, String.class);
         final Field currentMode = host.field(componentBase, "mCurrentMode");
         final Field frontCamera = host.field(component, "a");
 
@@ -23,7 +23,7 @@ public final class NaturalBeautyHooks {
                 || parser.getDeclaringClass() != component
                 || parser.getReturnType() != profile
                 || Modifier.isStatic(parser.getModifiers())) {
-            throw new NoSuchMethodException("Beauty profile parser contract: v2.m0.P(String):o9.b");
+            throw new NoSuchMethodException("Unexpected rear beauty parser: " + parser + "");
         }
         if (currentMode.getType() != int.class
                 || Modifier.isStatic(currentMode.getModifiers())) {
@@ -31,7 +31,7 @@ public final class NaturalBeautyHooks {
         }
         if (frontCamera.getType() != boolean.class
                 || Modifier.isStatic(frontCamera.getModifiers())) {
-            throw new NoSuchFieldException("Beauty facing contract: v2.m0.a:boolean instance");
+            throw new NoSuchFieldException("Beauty facing contract: component facing flag");
         }
 
         return new HookPlan() {

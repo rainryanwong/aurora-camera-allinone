@@ -39,7 +39,10 @@
 
     iget-object v3, p1, Lde/robv/android/xposed/callbacks/XC_LoadPackage$LoadPackageParam;->classLoader:Ljava/lang/ClassLoader;
 
-    invoke-static {v3}, Lcom/prometheus/camera/m3/M3SaveBridge;->install(Ljava/lang/ClassLoader;)V
+    iget-object v1, p1, Lde/robv/android/xposed/callbacks/XC_LoadPackage$LoadPackageParam;->appInfo:Landroid/content/pm/ApplicationInfo;
+    iget-object v1, v1, Landroid/content/pm/ApplicationInfo;->dataDir:Ljava/lang/String;
+
+    invoke-static {v1, v3}, Lcom/prometheus/camera/m3/M3SaveBridge;->install(Ljava/lang/String;Ljava/lang/ClassLoader;)V
 
     goto :goto_0
 

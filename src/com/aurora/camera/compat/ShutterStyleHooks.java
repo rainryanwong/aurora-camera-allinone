@@ -30,27 +30,18 @@ public final class ShutterStyleHooks {
     }
 
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
-        final Method factory = host.method("X9.w5", "E", int.class);
+        final Method factory = host.method(BuildInfo.BRIGHT_FACTORY_OWNER, BuildInfo.BRIGHT_FACTORY_METHOD, int.class);
         final Field itemId = host.field("b5.i", "c");
         final Method providerMode = host.type("y3.s").getMethod("getModuleId");
-        final Method available = host.method("u2.y", "T", int.class, ArrayList.class);
-        final Method editor = host.method("u2.y", "Y", ArrayList.class, boolean.class);
-        final Method saved = host.method("u2.y", "U", int.class);
+        final Method available = host.method(BuildInfo.BRIGHT_AVAILABLE_OWNER, BuildInfo.BRIGHT_AVAILABLE_METHOD, int.class, ArrayList.class);
+        final Method editor = host.method(BuildInfo.BRIGHT_AVAILABLE_OWNER, "Y", ArrayList.class, boolean.class);
+        final Method saved = host.method(BuildInfo.BRIGHT_AVAILABLE_OWNER, "U", int.class);
         final Field menuMode = host.field("com.android.camera.data.data.c", "mCurrentMode");
-        final Method draw = host.method("A8.h", "k", host.type("v2.I0"));
-        final Field drawMode = host.field("v2.I0", "a");
-        final Method selected = host.method("com.android.camera.data.data.x", "v");
+        final Method draw = host.method("A8.h", "k", host.type(BuildInfo.SHUTTER_PARAMS));
+        final Field drawMode = host.field(BuildInfo.SHUTTER_PARAMS, "a");
+        final Method selected = host.method(BuildInfo.SHUTTER_SELECT_OWNER, BuildInfo.SHUTTER_SELECT_METHOD);
         final Set<Method> providers = new LinkedHashSet<>();
-        for (String owner : new String[]{
-                "com.android.camera.features.mode.capture.r",
-                "com.android.camera.features.mode.capture.f1",
-                "com.android.camera.features.mode.capture.g1",
-                "j4.b", "z3.d", "b4.a", "f4.a",
-                "com.android.camera.features.mode.portrait.e",
-                "com.android.camera.features.mode.portrait.k",
-                "com.android.camera.features.mode.portrait.l",
-                "Rn.e", "d4.b", "U3.c", "V3.b", "B3.h",
-                "com.android.camera.features.mode.aiwatermark.a"}) {
+        for (String owner : BuildInfo.SHUTTER_PROVIDERS.split(",")) {
             providers.add(host.type(owner).getMethod("l"));
         }
         return new HookPlan() {

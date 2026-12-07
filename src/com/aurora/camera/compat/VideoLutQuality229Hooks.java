@@ -11,9 +11,9 @@ public final class VideoLutQuality229Hooks {
     public static boolean supportsMode(int mode){return mode==162||mode==164||mode==180;}
     public static HookPlan resolve(Host h)throws ReflectiveOperationException{
         ThreadLocal<Boolean> scope=new ThreadLocal<>();
-        Method limit=h.method("r2.h0","C",h.type("r2.r1$a"),ArrayList.class,int.class,h.type("l9.g"),int.class);
-        Method preferred=h.method("r2.h0","y",int.class,String.class,boolean.class);
-        Method filter=h.method("com.android.camera.data.data.F","L",int.class);
+        Method limit=h.method(BuildInfo.VLQ_LIST_OWNER,BuildInfo.VLQ_LIST_METHOD,h.type(BuildInfo.VLQ_CONFIG),ArrayList.class,int.class,h.type(BuildInfo.VLQ_CAPS),int.class);
+        Method preferred=h.method(BuildInfo.VLQ_PREF_OWNER,BuildInfo.VLQ_PREF_METHOD,int.class,String.class,boolean.class);
+        Method filter=h.method(BuildInfo.VLQ_FILTER_OWNER,BuildInfo.VLQ_FILTER_METHOD,int.class);
         return new HookPlan(){public String id(){return "229.video-lut-quality";}
             private StrictHook enter(int modeAt){return new StrictHook(){
                 @Override protected void before(MethodHookParam p){p.setObjectExtra("229.quality.scope",scope.get());if(supportsMode((Integer)p.args[modeAt]))scope.set(true);}

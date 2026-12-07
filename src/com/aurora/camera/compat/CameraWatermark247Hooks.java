@@ -27,14 +27,14 @@ public final class CameraWatermark247Hooks implements HookPlan {
     private CameraWatermark247Hooks(Host host) throws ReflectiveOperationException {
         assets=new Editor245Assets(host.requireModuleResources());
         context=host.method("com.xiaomi.camera.basic.Global","getContext");
-        parse=host.method("Gg.r","g",File.class,ArrayList.class,boolean.class);
-        support=host.method("Gg.O","f"); photoManager=host.type("Gg.T");
-        groupPath=host.field("Gg.G","a"); groupItems=host.field("Gg.G","b");
+        parse=host.method(BuildInfo.WM_PARSER,"g",File.class,ArrayList.class,boolean.class);
+        photoManager=host.type(BuildInfo.WM_PHOTO); support=host.method(photoManager.getSuperclass(),"f");
+        groupPath=host.field(BuildInfo.WM_GROUP,"a"); groupItems=host.field(BuildInfo.WM_GROUP,"b");
         itemPath=host.field("com.xiaomi.cam.watermark.a","a");
-        leica=new CameraLeica248(host);
+        leica=new CameraLeica248(host, photoManager, BuildInfo.WM_THEME, BuildInfo.WM_DEVICE);
         if (parse.getReturnType()!=ArrayList.class || support.getReturnType()!=List.class
                 || groupPath.getType()!=Path.class || groupItems.getType()!=ArrayList.class
-                || itemPath.getType()!=Path.class || !host.type("Gg.O").isAssignableFrom(photoManager))
+                || itemPath.getType()!=Path.class)
             throw new NoSuchMethodException("CameraWatermark247 pinned photo watermark ABI differs");
     }
     public static HookPlan resolve(Host host) throws ReflectiveOperationException { return new CameraWatermark247Hooks(host); }

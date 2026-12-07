@@ -36,6 +36,8 @@ public final class EditorAbi250 implements Host.Symbols {
     private static final String NATIVE_ALIASES="assets/editor291/aliases.tsv";
     private static final int CACHE_FORMAT=0x41424932;
     public boolean cacheHit;
+    public String source="scan";
+    private static final String BUNDLED="assets/editor291/resolved.bin";
     public String cacheIssue;
     private final Map<String,String> types=new LinkedHashMap<>(),reverseTypes=new LinkedHashMap<>();
     private final Map<String,String> methods=new LinkedHashMap<>(),fields=new LinkedHashMap<>();
@@ -130,13 +132,26 @@ public final class EditorAbi250 implements Host.Symbols {
         File cache=new File(directory,"aurora-editor-abi251.bin");
         if(cache.isFile()) {
             try {
-                if(result.readCache(cache,identity)){result.cacheHit=true;return result;}
+                if(result.readCache(new FileInputStream(cache),identity)){result.cacheHit=true;result.source="disk";return result;}
             } catch(IOException failure) {
                 result=new EditorAbi250();
                 result.cacheIssue="cache read: "+failure.getMessage();
             }
         }
         try(ZipFile zip=new ZipFile(moduleApk)) {
+            ZipEntry bundled=nativeCloud?zip.getEntry(BUNDLED):null;
+            if(bundled!=null) {
+                EditorAbi250 preset=new EditorAbi250();
+                try {
+                    String key=bundledIdentity(targetApk,zip.getEntry(NATIVE_ASSET),zip.getEntry(NATIVE_ALIASES));
+                    if(preset.readCache(zip.getInputStream(bundled),key)) {
+                        preset.source="bundled";
+                        preset.cacheIssue=result.cacheIssue;
+                        preset.saveRuntimeCache(cache,identity);
+                        return preset;
+                    }
+                } catch(IOException failure) {result.cacheIssue="bundled symbols: "+failure.getMessage();}
+            }
             ZipEntry entry=zip.getEntry(nativeCloud?NATIVE_ASSET:ASSET);
             if(entry==null)throw new IOException("Editor250 symbol contract is missing from module");
             try(InputStream in=zip.getInputStream(entry)){result.profile=readProfile(in);}
@@ -147,13 +162,33 @@ public final class EditorAbi250 implements Host.Symbols {
             }
         }
         result.resolveTarget(targetApk);
-        // Runtime lookups only use resolved declarations represented in the contract.
-        result.methods.keySet().retainAll(result.profile.methods.keySet());
-        result.fields.keySet().retainAll(result.profile.fields.keySet());
-        result.profile=null;
-        try {result.writeCache(cache,identity);}
-        catch(IOException failure){result.cacheIssue="cache write: "+failure.getMessage();}
+        result.trimRuntimeMaps();
+        result.saveRuntimeCache(cache,identity);
         return result;
+    }
+
+    private void trimRuntimeMaps() {
+        methods.keySet().retainAll(profile.methods.keySet());
+        fields.keySet().retainAll(profile.fields.keySet());
+        profile=null;
+    }
+
+    private void saveRuntimeCache(File cache,String identity) {
+        try {writeCache(cache,identity);}
+        catch(IOException failure){cacheIssue="cache write: "+failure.getMessage();}
+    }
+
+    private static String bundledIdentity(String targetApk,ZipEntry contract,ZipEntry aliases)throws IOException {
+        if(contract==null||aliases==null)throw new IOException("Missing native editor ABI inputs");
+        StringBuilder key=new StringBuilder("editor291-v1");
+        appendIdentity(key,contract);appendIdentity(key,aliases);
+        try(ZipFile target=new ZipFile(targetApk)) {
+            for(ZipEntry dex:Dex250.dexEntries(target))appendIdentity(key,dex);
+        }
+        return key.toString();
+    }
+    private static void appendIdentity(StringBuilder key,ZipEntry entry) {
+        key.append('\n').append(entry.getName()).append(':').append(entry.getSize()).append(':').append(entry.getCrc());
     }
 
     private static String fileIdentity(String path)throws IOException {
@@ -161,8 +196,8 @@ public final class EditorAbi250 implements Host.Symbols {
         if(!file.isFile())throw new IOException("Editor APK is missing: "+path);
         return file.getAbsolutePath()+":"+file.length()+":"+file.lastModified();
     }
-    private boolean readCache(File file,String identity)throws IOException {
-        try(DataInputStream in=new DataInputStream(new BufferedInputStream(new FileInputStream(file)))) {
+    private boolean readCache(InputStream stream,String identity)throws IOException {
+        try(DataInputStream in=new DataInputStream(new BufferedInputStream(stream))) {
             if(in.readInt()!=CACHE_FORMAT||!in.readUTF().equals(identity))return false;
             readMap(in,types);readMap(in,methods);readMap(in,fields);
             readMap(in,typeAliases);readMap(in,fieldAliases);
@@ -553,6 +588,18 @@ public final class EditorAbi250 implements Host.Symbols {
         }
     }
     public static void main(String[] args)throws Exception {
+        if(args.length==4&&args[0].equals("bundle-native")) {
+            try(ZipFile module=new ZipFile(args[2])) {
+                ZipEntry contract=module.getEntry(NATIVE_ASSET),aliases=module.getEntry(NATIVE_ALIASES);
+                String key=bundledIdentity(args[1],contract,aliases);
+                try(InputStream c=module.getInputStream(contract);InputStream a=module.getInputStream(aliases)) {
+                    EditorAbi250 abi=resolve(args[1],c,a);
+                    abi.trimRuntimeMaps();
+                    abi.writeCache(new File(args[3]).getAbsoluteFile(),key);
+                }
+            }
+            return;
+        }
         if(args.length==4&&args[0].equals("profile")){generateProfile(args[1],args[2],args[3]);System.out.println("Editor250 profile generated");return;}
         if((args.length==4||args.length==5)&&args[0].equals("resolve")) {
             EditorAbi250 abi;try(InputStream in=new FileInputStream(args[2])){

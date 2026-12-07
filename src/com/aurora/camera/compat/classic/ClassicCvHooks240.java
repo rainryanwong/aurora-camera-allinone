@@ -4,6 +4,7 @@ import com.aurora.camera.diagnostics.HookDiagnostics;
 
 import android.app.Activity;
 import android.util.Log;
+import com.aurora.camera.compat.BuildInfo;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.StrictHook;
 import de.robv.android.xposed.XposedHelpers;
@@ -14,7 +15,7 @@ import java.lang.reflect.Method;
 
 /** 1770 lifecycle boundaries for the explicitly selected classic software LUT. */
 public final class ClassicCvHooks240 {
-    public interface Selection {String model();int mode();}
+    public interface Selection {String model();int mode();void photographyStyleCommitted();}
     private final Method effect,current,write,cvType,common,updateAiScene,attach;
     private final Method config,component,setStyle,raw,ultraRaw,onMode,targetMode,aiPreviewReady;
     private final Method streetCreate,streetDestroy,moduleCallback,renderView,addRenderer,removeRenderer,setRenderView;
@@ -26,33 +27,33 @@ public final class ClassicCvHooks240 {
         effect=h.method("com.xiaomi.camera.effect.EffectController","u");
         current=h.method("com.xiaomi.camera.effect.EffectController","j");
         write=h.method("com.xiaomi.camera.effect.EffectController","b0",int.class);
-        cvType=h.method("com.android.camera.data.data.i","o");
+        cvType=h.method(BuildInfo.FV_ID_OWNER,"o");
         common=h.method("m6.b","d",int.class);
-        none=h.field("i3.b","R");
+        none=h.field("i3.b",BuildInfo.CS_NONE);
         updateAiScene=h.method("com.android.camera.module.Camera2Module","updateAiScene");
-        attach=h.method("Tu.c","d",h.type("Iu.s"));
+        attach=h.method(BuildInfo.CS_ATTACH_OWNER,BuildInfo.CS_ATTACH_METHOD,h.type(BuildInfo.CS_ENGINE));
         styleType=h.type("r2.m");
         config=h.method("g2.a","a");
         component=h.method("Xh.b","x",Class.class);
         styleMode=h.field("com.android.camera.data.data.c","mCurrentMode");
         setStyle=h.method(styleType,"setComponentValue",int.class,String.class);
         capabilities=h.field(styleType,"b");
-        raw=h.method("com.android.camera.data.data.n","a0",int.class);
-        ultraRaw=h.method("com.android.camera.data.data.n","p0",int.class,capabilities.getType());
+        raw=h.method(BuildInfo.NS_RAW_OWNER,BuildInfo.NS_RAW_METHOD,int.class);
+        ultraRaw=h.method(BuildInfo.NS_ULTRA_OWNER,BuildInfo.NS_ULTRA_METHOD,int.class,capabilities.getType());
         Class<?> startControl=h.type("com.android.camera.module.loader.base.StartControl");
-        onMode=h.method("com.android.camera.Camera","i8",startControl);
+        onMode=h.method(BuildInfo.CS_ON_MODE_OWNER,BuildInfo.CS_ON_MODE_METHOD,startControl);
         targetMode=h.method(startControl,"getTargetMode");
         aiPreviewReady=h.method("com.android.camera.features.mode.ai.AiModule","doWhenPreviewSessionSuccess");
         String street="com.android.camera.features.mode.street.StreetModule";
         streetCreate=h.method(street,"onRenderEngineCreate");
         streetDestroy=h.method(street,"onRenderEngineDestroy");
-        moduleCallback=h.method("com.android.camera.module.u","getModuleCallback");
-        renderView=h.method("com.android.camera.module.b0","fi");
+        moduleCallback=h.method(BuildInfo.FR_MODULE,"getModuleCallback");
+        renderView=h.method(BuildInfo.FR_ENGINE_OWNER,BuildInfo.FR_ENGINE_METHOD);
         Class<?> kind=h.type("Ku.d");
-        cvRendererKind=h.field(kind,"o").get(null);
-        addRenderer=h.method("Iu.v","V0",kind);
-        removeRenderer=h.method("Iu.v","c1",kind);
-        setRenderView=h.method("com.xiaomi.camera.effect.EffectController","s0",h.type("Iu.v"));
+        cvRendererKind=Enum.valueOf(kind.asSubclass(Enum.class),"RENDERER_CV_FILTER");
+        addRenderer=h.method(BuildInfo.CS_VIEW_ENGINE_OWNER,BuildInfo.FR_ADD_METHOD,kind);
+        removeRenderer=h.method(BuildInfo.CS_VIEW_ENGINE_OWNER,BuildInfo.FR_REMOVE_METHOD,kind);
+        setRenderView=h.method("com.xiaomi.camera.effect.EffectController","s0",h.type(BuildInfo.CS_VIEW_ENGINE_OWNER));
         effectView=h.field("com.xiaomi.camera.effect.EffectController","V");
     }
     private static Object invoke(Method method,Object receiver,Object...args){
@@ -164,7 +165,10 @@ public final class ClassicCvHooks240 {
                 if(p.hasThrowable())return;
                 int mode=selection.mode(), written=(Integer)p.args[0];
                 if((written==mode || written==160) && ClassicCatalog239.supportsMode(mode)
-                        && p.thisObject==activeStyle())sync("photography_style_committed");
+                        && p.thisObject==activeStyle()) {
+                    sync("photography_style_committed");
+                    selection.photographyStyleCommitted();
+                }
             }});
             HookDiagnostics.hookMethod(aiPreviewReady,new StrictHook(){@Override protected void after(MethodHookParam p){
                 if(!p.hasThrowable() && selection.mode()==168)sync("ai_preview_ready");

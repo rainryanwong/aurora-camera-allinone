@@ -28,17 +28,17 @@ final class VideoWindow {
         this.captures = captures;
         Class<?> recorder = Class.forName("Gm.b", false, cl);
         Class<?> settings = Class.forName("Gm.c", false, cl);
-        Class<?> base = Class.forName("Hm.h", false, cl);
-        Class<?> window = Class.forName("Hm.p", false, cl);
-        videoClass = Class.forName("Hm.k", false, cl);
-        record = recorder.getDeclaredMethod("g", int.class, Class.forName("Gm.y", false, cl),
+        Class<?> base = Class.forName(BuildInfo.ENC_BASE, false, cl);
+        Class<?> window = Class.forName(BuildInfo.WINDOW, false, cl);
+        videoClass = Class.forName(BuildInfo.ENC_VIDEO, false, cl);
+        record = recorder.getDeclaredMethod("g", int.class, Class.forName(BuildInfo.REC_EVENT, false, cl),
                 Object.class, int.class, boolean.class, boolean.class, String.class,
                 boolean.class, int.class);
         Class<?>[] params = { int.class, long.class, boolean.class, boolean.class, boolean.class };
         baseSnapshot = base.getDeclaredMethod("u", params);
         videoSnapshot = videoClass.getDeclaredMethod("u", params);
         videoEncoder = LiveMotionModule.field(recorder, "b");
-        config = LiveMotionModule.field(recorder, "m");
+        config = LiveMotionModule.field(recorder, BuildInfo.REC_CONFIG);
         master = LiveMotionModule.field(settings, "l");
         red = LiveMotionModule.field(settings, "m");
         main = LiveMotionModule.field(settings, "n");
@@ -51,7 +51,7 @@ final class VideoWindow {
         snap = LiveMotionModule.field(window, "g");
         maxDuration = LiveMotionModule.field(window, "t");
         request = Class.forName("Gm.b$a", false, cl).getDeclaredConstructor(window, window,
-                int.class, Object.class, Class.forName("Gm.y", false, cl), boolean.class,
+                int.class, Object.class, Class.forName(BuildInfo.REC_EVENT, false, cl), boolean.class,
                 Class.forName("Gm.a", false, cl), int.class, boolean.class, long.class);
     }
 
@@ -108,6 +108,9 @@ final class VideoWindow {
                     // Preserve native post duration, anchored in the native elapsed clock.
                     long nextTail = snapshotNowUs + (call.tail - call.snap);
                     long nextSnap = snap.getLong(result);
+                    // Preroll from before the last direction change shows the previous composition.
+                    nextHead = Math.max(nextHead, captures.directionUs(call.task));
+                    nextSnap = Math.max(nextSnap, nextHead);
                     long resumed = restart.getLong(p.thisObject);
                     // Same native restart guard, applied to the retained native window.
                     if (resumed > 0 && resumed > nextHead && resumed < nextTail) {
@@ -136,6 +139,7 @@ final class VideoWindow {
                 // before this request is constructed and either sample writer is submitted.
                 Object audio = p.args[0], video = p.args[1];
                 head.setLong(audio, head.getLong(video));
+                if (snap.getLong(audio) < head.getLong(audio)) snap.setLong(audio, head.getLong(audio));
                 tail.setLong(audio, tail.getLong(video));
                 maxDuration.setLong(audio, tail.getLong(audio) - head.getLong(audio));
                 LiveMotionModule.log("audio window task=" + System.identityHashCode(call.task)

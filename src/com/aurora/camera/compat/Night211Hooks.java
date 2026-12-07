@@ -14,7 +14,8 @@ import java.util.Map;
 /** Native NightModule inherits Camera2Module aperture/filter consumers. */
 public final class Night211Hooks {
     private Night211Hooks(){}
-    public static HookPlan resolve(Host h)throws ReflectiveOperationException{
+    public static HookPlan resolve(Host camera)throws ReflectiveOperationException{
+        final Host h=ImageNightSymbols.bind(camera);
         final Method initialize=h.method("v2.m0","X",h.type("v2.J0$a")),filterRow=h.method("v2.m0","y");
         final Field mode=h.field("com.android.camera.data.data.c","mCurrentMode"),items=h.field("com.android.camera.data.data.c","mItems"),value=h.field("com.android.camera.data.data.d","r");
         final Field filters=h.field("v2.m0","l"),kind=h.field("v2.m0","i"),selected=h.field("v2.m0","c"),defaults=h.field("v2.m0","b");

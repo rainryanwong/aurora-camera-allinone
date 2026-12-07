@@ -60,11 +60,11 @@ final class DirectorMenuLayout implements HookPlan {
 
     private DirectorMenuLayout(Host host) throws ReflectiveOperationException {
         directorUi = host.type("C3.b");
-        editorType = host.type("u2.y");
-        Class<?> editorFragment = host.type("Y9.q");
+        editorType = host.type(BuildInfo.DIRECTOR_MENU_OWNER);
+        Class<?> editorFragment = host.type(BuildInfo.DIRECTOR_BIND_EDITOR_OWNER);
         Class<?> item = host.type("b5.i");
         rowType = host.type("com.android.camera.data.data.d");
-        Class<?> adapter = host.type("Y9.A");
+        Class<?> adapter = host.type(BuildInfo.DIRECTOR_BIND_EDITOR_ITEM_OWNER);
         Class<?> holder = host.type("androidx.recyclerview.widget.RecyclerView$C");
         // R8 inlines the plain ComponentDataItem constructor in 1770.
         Class<?> unsafe = Class.forName("sun.misc.Unsafe");
@@ -82,7 +82,7 @@ final class DirectorMenuLayout implements HookPlan {
         rowTitle = host.field(rowType, "l");
         menuIcon = host.field("b5.a", "a");
         menuTitle = host.field("b5.a", "c");
-        fragmentMode = host.field("com.android.camera.fragment.h", "mCurrentMode");
+        fragmentMode = host.field(BuildInfo.DIRECTOR_FRAGMENT, "mCurrentMode");
         componentMode = host.field("com.android.camera.data.data.c", "mCurrentMode");
         editorTop = host.field(editorFragment, "g");
         editorMenu = host.field(editorFragment, "h");
@@ -92,25 +92,25 @@ final class DirectorMenuLayout implements HookPlan {
         editorHolderView = host.field(holder, "itemView");
         nativeMenu = host.method(directorUi, "l");
         nativeTop = host.method(directorUi, "e");
-        build = host.method("X9.w5", "E", int.class);
-        readMenuResource = host.method("b5.i$b", "c", int.class);
+        build = host.method(BuildInfo.DIRECTOR_BUILD_ITEM_OWNER, BuildInfo.DIRECTOR_BUILD_ITEM_METHOD, int.class);
+        readMenuResource = host.method(BuildInfo.DIRECTOR_MENU_RESOURCE_OWNER, BuildInfo.DIRECTOR_MENU_RESOURCE_METHOD, int.class);
         dataGlobal = host.method("g2.a", "g");
         component = host.method("Xh.b", "x", Class.class);
         readLayout = host.method(editorType, "U", int.class);
         device = host.method("Pe.b", "D");
         deviceFeatures = host.field("Pe.b", "e");
-        supportsPeaking = host.method(deviceFeatures.getType(), "s4");
-        getViewModel = host.method("com.xiaomi.camera.base.ui.fragments.d", "getCameraMainViewModel");
+        supportsPeaking = host.method(deviceFeatures.getType(), BuildInfo.DIRECTOR_SUPPORTS_PEAKING);
+        getViewModel = host.type(BuildInfo.DIRECTOR_FRAGMENT).getMethod("getCameraMainViewModel");
         getModeUi = host.method(getViewModel.getReturnType(), "l");
-        editableIds = host.method("Y9.O", "b", int.class, Optional.class);
-        defaultLayout = host.method("Y9.O", "f", int.class, Optional.class);
-        dropdown = host.method("p5.W", "zs");
-        topbar = host.method("X9.i0", "s0", int.class, Optional.class, boolean.class);
+        editableIds = host.method(BuildInfo.DIRECTOR_EDITABLE_IDS_OWNER, BuildInfo.DIRECTOR_EDITABLE_IDS_METHOD, int.class, Optional.class);
+        defaultLayout = host.method(BuildInfo.DIRECTOR_DEFAULT_LAYOUT_OWNER, BuildInfo.DIRECTOR_DEFAULT_LAYOUT_METHOD, int.class, Optional.class);
+        dropdown = host.method(BuildInfo.DIRECTOR_DROPDOWN_OWNER, BuildInfo.DIRECTOR_DROPDOWN_METHOD);
+        topbar = host.method(BuildInfo.DIRECTOR_MENU_TOPBAR_OWNER, BuildInfo.DIRECTOR_MENU_TOPBAR_METHOD, int.class, Optional.class, boolean.class);
         writeLayout = host.method(editorType, "Y", ArrayList.class, boolean.class);
-        bindEditor = host.method(editorFragment, "ns", ArrayList.class);
-        collectEditor = host.method(editorFragment, "qs");
+        bindEditor = host.method(editorFragment, BuildInfo.DIRECTOR_BIND_EDITOR_METHOD, ArrayList.class);
+        collectEditor = host.method(editorFragment, BuildInfo.DIRECTOR_COLLECT_EDITOR_METHOD);
         notifyAdapter = host.method("androidx.recyclerview.widget.RecyclerView$g", "notifyDataSetChanged");
-        bindEditorItem = host.method(adapter, "u", host.type("Y9.T"), String.class);
+        bindEditorItem = host.method(adapter, BuildInfo.DIRECTOR_BIND_EDITOR_ITEM_METHOD, host.type(BuildInfo.DIRECTOR_EDITOR_HOLDER), String.class);
         this.host = host;
     }
 
@@ -331,8 +331,7 @@ final class DirectorMenuLayout implements HookPlan {
     }
 
     private static boolean fixedMenuItem(int id) {
-        return id == SETTINGS || id == DirectorRecordingFormats.DOLBY_VISION
-                || id == DirectorRecordingFormats.MASTER_SHOT;
+        return id == SETTINGS;
     }
 
     private static boolean excluded(int id) {

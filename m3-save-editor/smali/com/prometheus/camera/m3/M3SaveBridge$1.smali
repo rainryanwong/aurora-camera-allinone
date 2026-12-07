@@ -1,11 +1,11 @@
 .class Lcom/prometheus/camera/m3/M3SaveBridge$1;
-.super Lde/robv/android/xposed/XC_MethodHook;
+.super Lcom/prometheus/camera/m3/BridgeDiagnostics;
 .source "M3SaveBridge.java"
 
 
 # annotations
 .annotation system Ldalvik/annotation/EnclosingMethod;
-    value = Lcom/prometheus/camera/m3/M3SaveBridge;->install(Ljava/lang/ClassLoader;)V
+    value = Lcom/prometheus/camera/m3/M3SaveBridge;->install(Ljava/lang/String;Ljava/lang/ClassLoader;)V
 .end annotation
 
 .annotation system Ldalvik/annotation/InnerClass;
@@ -19,14 +19,14 @@
     .locals 0
 
     .line 13
-    invoke-direct {p0}, Lde/robv/android/xposed/XC_MethodHook;-><init>()V
+    invoke-direct {p0}, Lcom/prometheus/camera/m3/BridgeDiagnostics;-><init>()V
 
     return-void
 .end method
 
 
 # virtual methods
-.method protected afterHookedMethod(Lde/robv/android/xposed/XC_MethodHook$MethodHookParam;)V
+.method protected runAfter(Lde/robv/android/xposed/XC_MethodHook$MethodHookParam;)V
     .locals 7
 
     const-string v0, "phoenix.m3.jpeg.save"
@@ -76,6 +76,7 @@
 
     :catch_0
     move-exception v4
+    invoke-static {v4}, Lcom/prometheus/camera/m3/BridgeDiagnostics;->failed(Ljava/lang/Throwable;)V
 
     new-instance v5, Ljava/lang/StringBuilder;
 
@@ -116,6 +117,7 @@
 
     :catch_1
     move-exception v4
+    invoke-static {v4}, Lcom/prometheus/camera/m3/BridgeDiagnostics;->failed(Ljava/lang/Throwable;)V
 
     new-instance v5, Ljava/lang/StringBuilder;
 
@@ -134,6 +136,7 @@
     invoke-static {v5}, Lcom/prometheus/camera/m3/M3Runtime;->log(Ljava/lang/String;)V
 
     :goto_1
+    invoke-static {}, Lcom/prometheus/camera/m3/BridgeDiagnostics;->committed()V
     new-instance v4, Ljava/lang/StringBuilder;
 
     invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
@@ -182,6 +185,7 @@
 
     :catch_2
     move-exception v0
+    invoke-static {v0}, Lcom/prometheus/camera/m3/BridgeDiagnostics;->failed(Ljava/lang/Throwable;)V
 
     invoke-virtual {p1, v0}, Lde/robv/android/xposed/XC_MethodHook$MethodHookParam;->setThrowable(Ljava/lang/Throwable;)V
 
@@ -205,16 +209,18 @@
     return-void
 .end method
 
-.method protected beforeHookedMethod(Lde/robv/android/xposed/XC_MethodHook$MethodHookParam;)V
+.method protected runBefore(Lde/robv/android/xposed/XC_MethodHook$MethodHookParam;)V
     .locals 6
 
     iget-object v0, p1, Lde/robv/android/xposed/XC_MethodHook$MethodHookParam;->thisObject:Ljava/lang/Object;
 
-    const-string v1, "b"
+    sget-object v1, Lcom/prometheus/camera/m3/StockWriter;->TASK:Ljava/lang/String;
 
     invoke-static {v0, v1}, Lde/robv/android/xposed/XposedHelpers;->getObjectField(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
 
     move-result-object v0
+
+    const-string v1, "b"
 
     invoke-static {v0, v1}, Lde/robv/android/xposed/XposedHelpers;->getObjectField(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
 

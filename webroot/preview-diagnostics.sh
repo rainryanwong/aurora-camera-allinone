@@ -57,19 +57,30 @@ unregister() {
 setup_native() {
     provider=$(ps -A -o PID,NAME | awk '$2 ~ /camera.provider/ && !seen++ {print $1}')
     [ -n "$provider" ] || return 1
-    while read -r expected path; do
+    profile=
+    while read -r legacy path os4; do
         actual=$(sha256sum "/proc/$provider/root$path") || return 1
-        if [ "${actual%% *}" != "$expected" ]; then
-            printf '底层库与探针不匹配 %s\n' "$path" >&2
+        printf '%s\n' "$actual" >> "$state/device.txt"
+        case ${actual%% *} in
+            "$legacy") match=legacy ;;
+            "$os4") match=os4 ;;
+            *) printf '底层库与探针不匹配 %s\n' "$path" >&2; return 1 ;;
+        esac
+        if [ -n "$profile" ] && [ "$profile" != "$match" ]; then
+            printf '底层库来自不同探针版本 %s\n' "$path" >&2
             return 1
         fi
-        printf '%s\n' "$actual" >> "$state/device.txt"
+        profile=$match
     done < "$web/preview-libraries.txt"
+    printf 'probe_profile=%s\n' "$profile" >> "$state/device.txt"
     mkdir "$instance" || return 1
     printf '0\n' > "$instance/tracing_on" || return 1
     printf 'boot\n' > "$instance/trace_clock" || return 1
     printf '3072\n' > "$instance/buffer_size_kb" || return 1
-    while read -r event path args; do
+    while read -r event path os4_offset args; do
+        if [ "$profile" = os4 ] && [ "$os4_offset" != '-' ]; then
+            path=${path%:*}:$os4_offset
+        fi
         printf '%s /proc/%s/root%s %s\n' "$event" "$provider" "$path" "$args" \
             >> "$trace/uprobe_events" || return 1
     done < "$web/preview-probes.txt"

@@ -6,6 +6,7 @@ import android.util.Log;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
+import com.aurora.camera.compat.BuildInfo;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.Options229;
 import com.aurora.camera.compat.StrictHook;
@@ -49,34 +50,34 @@ public final class ImportedVideoLut256 {
 
     public ImportedVideoLut256(Host h,LutRuntime229 runtime)throws ReflectiveOperationException{
         this.runtime=runtime;options=new Options229(h);
-        videoType=h.type("v2.e0");configType=h.type("r2.F");cinematicType=h.type("v2.u");cinematicConfigType=h.type("r2.l");
-        strengthType=h.type("v2.W");strengthConfigType=h.type("r2.u");
-        init=h.method("v2.e0","e",int.class);cloudInit=h.method("v2.e0","d",int.class,Map.class);
-        cloudItem=h.method("si.f","b",int.class,int.class);
-        nativeCatalog=h.method("v2.e0","o",int.class);configMode=h.method("r2.F","q",int.class);
+        configType=h.type("r2.F");videoType=configType.getSuperclass();cinematicConfigType=h.type("r2.l");cinematicType=cinematicConfigType.getSuperclass();
+        strengthConfigType=h.type("r2.u");strengthType=strengthConfigType.getSuperclass();
+        init=h.method(videoType,BuildInfo.FV_INIT_METHOD,int.class);cloudInit=h.method(videoType,BuildInfo.FV_CLOUD_METHOD,int.class,Map.class);
+        cloudItem=h.method(BuildInfo.WS_ATTR_OWNER,"b",int.class,int.class);
+        nativeCatalog=h.method(videoType,BuildInfo.FV_CATALOG_METHOD,int.class);configMode=h.method("r2.F","q",int.class);
         configRepository=h.method("g2.a","a");runningRepository=h.method("g2.a","j");repositoryItem=h.method("Xh.b","x",Class.class);
         getValue=h.method("com.android.camera.data.data.c","getComponentValue",int.class);
         setValue=h.method("com.android.camera.data.data.c","setComponentValue",int.class,String.class);
-        defaultValue=h.method("v2.e0","getDefaultValue",int.class);
+        defaultValue=h.method(videoType,"getDefaultValue",int.class);
         items=h.field("com.android.camera.data.data.c","mItems");capabilities=h.field("com.android.camera.data.data.c","mCapabilities");
-        currentMode=h.field("com.android.camera.module.c0","a");
-        mapperProvider=h.field("i2.a","a");mapperGet=h.method("i2.b","f");map=h.method("j2.d","j",int.class,ArrayList.class,h.type("l9.g"));
+        currentMode=h.field(BuildInfo.FV_MODE_OWNER,BuildInfo.FV_MODE_FIELD);
+        mapperProvider=h.field("i2.a","a");mapperGet=h.method("i2.b","f");map=h.method(BuildInfo.WS_MAPPER_OWNER,BuildInfo.WS_MAPPER_METHOD,int.class,ArrayList.class,h.type("l9.g"));
         infoName=h.field("i3.b","c");infoIcon=h.field("i3.b","e");infoVideoId=h.field("i3.b","n");
         infoConstructor=h.type("i3.b").getDeclaredConstructor(int.class,int.class,int.class,int.class);infoConstructor.setAccessible(true);
         itemValue=h.field("com.android.camera.data.data.d","r");itemName=h.field("com.android.camera.data.data.d","l");itemLabel=h.field("com.android.camera.data.data.d","o");
         itemData=h.field("com.android.camera.data.data.d","a");cloudName=h.field("com.android.camera.data.data.b","g");
-        managementComponent=h.type("r2.F").getDeclaredConstructor(h.type("r2.n1"));managementComponent.setAccessible(true);
-        logEnabled=h.method("com.android.camera.data.data.x","m0",int.class);
-        videoId=h.method("com.android.camera.data.data.i","a0");degree=h.method("com.android.camera.data.data.i","Z",int.class,int.class);
+        managementComponent=configType.getDeclaredConstructor(configRepository.getReturnType());managementComponent.setAccessible(true);
+        logEnabled=h.method(BuildInfo.FV_LOG_OWNER,BuildInfo.FV_LOG_METHOD,int.class);
+        videoId=h.method(BuildInfo.FV_ID_OWNER,BuildInfo.FV_ID_METHOD);degree=h.method(BuildInfo.FV_DEGREE_OWNER,BuildInfo.FV_DEGREE_METHOD,int.class,int.class);
         degreeConfigMode=h.method("r2.u","p",int.class);cameraRepository=h.method("g2.a","i");cameraConfig=h.method("A2.a$a","b",int.class);
-        strengthValue=h.method("v2.W","m",int.class,int.class);
+        strengthValue=h.method(strengthType,BuildInfo.FV_STRENGTH_METHOD,int.class,int.class);
         workspaceValue=h.method("r2.a","checkValueValidByWorkspace",int.class,String.class);
-        switchOn=h.method("v2.e0","isSwitchOn",int.class);writer=new NativeVideoLutWriter256(h);
-        panelInit=h.method("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","c",h.type("com.android.camera.data.data.c"),int.class,h.type("P9.i"));
-        panelDestroy=h.method("P9.j","onDestroyView");panelIndex=h.method("P9.i","Qs");notifyAdapter=h.method("androidx.recyclerview.widget.RecyclerView$g","notifyDataSetChanged");
-        panelMode=h.field("com.android.camera.fragment.h","mCurrentMode");panelComponent=h.field("P9.i","P");panelRows=h.field("P9.i","R");
-        panelAdapter=h.field("P9.i","O");panelList=h.field("P9.i","M");panelSelected=h.field("P9.i","V");panelClick=h.field("P9.i","c0");panelPending=h.field("P9.j","e0");
-        adapterRows=h.field("com.android.camera.fragment.d","f");listRows=h.field("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","a");listIndex=h.field("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","b");
+        switchOn=h.method(videoType,"isSwitchOn",int.class);writer=new NativeVideoLutWriter256(h);
+        panelInit=h.method("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","c",h.type("com.android.camera.data.data.c"),int.class,h.type(BuildInfo.FP_PANEL));
+        panelDestroy=h.method(BuildInfo.FP_VIDEO,"onDestroyView");panelIndex=h.method(BuildInfo.FP_PANEL,BuildInfo.FP_INDEX_METHOD);notifyAdapter=h.method("androidx.recyclerview.widget.RecyclerView$g","notifyDataSetChanged");
+        panelMode=h.field(BuildInfo.WS_FRAGMENT,"mCurrentMode");panelComponent=h.field(BuildInfo.FP_PANEL,BuildInfo.FP_COMPONENT);panelRows=h.field(BuildInfo.FP_PANEL,BuildInfo.FP_ROWS);
+        panelAdapter=h.field(BuildInfo.FP_PANEL,BuildInfo.FP_ADAPTER_FIELD);panelList=h.field(BuildInfo.FP_PANEL,BuildInfo.FP_LIST);panelSelected=h.field(BuildInfo.FP_PANEL,BuildInfo.FP_SELECTED);panelClick=h.field(BuildInfo.FP_PANEL,BuildInfo.FP_CLICK);panelPending=h.field(BuildInfo.FP_VIDEO,BuildInfo.FP_VIDEO_PENDING);
+        adapterRows=h.field(BuildInfo.FP_ADAPTER,"f");listRows=h.field("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","a");listIndex=h.field("com.android.camera2.compat.theme.custom.cv.FilterSelectViewCV","b");
     }
 
     public static boolean supportsMode(int mode){return mode==VIDEO||mode==DIRECTOR||mode==PRO_VIDEO;}

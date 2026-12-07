@@ -1,5 +1,7 @@
 package com.aurora.camera.features.watermark;
 
+import com.aurora.camera.compat.BuildInfo;
+
 import com.aurora.camera.diagnostics.ObservedHook;
 
 import com.aurora.camera.diagnostics.HookDiagnostics;
@@ -30,19 +32,19 @@ public final class WatermarkModule {
     private static final Pattern ASSET=Pattern.compile("prometheus_(?:leica_suffix|leitz_full)_[A-Za-z0-9_.-]+\\.webp");
     private static void log(String s) { Log.i(TAG,s); XposedBridge.log(TAG+": "+s); }
     public static void validate(com.aurora.camera.compat.Host h)throws ReflectiveOperationException {
-        h.method("on.a","f",String.class,String.class,String.class,String.class);h.method("Gg.r","d",Path.class,Path.class);h.field("Gg.r","a");h.field("ud.A","b");
-        h.method("vf.b","U",String.class,String.class);h.method("vf.b","f",String.class);h.method("l7.d","d",h.type("vf.b"));h.method("l7.d$a","d");h.field("l7.d$a","b");
-        h.method("Du.a$a","a",String.class,boolean.class,boolean.class);h.field("zu.a","a");h.field("zu.a","b");h.method("vs.m","p",String.class,String.class,boolean.class,boolean.class);h.field("vs.o","p");h.method("vs.a","i");
+        h.method("on.a","f",String.class,String.class,String.class,String.class);h.method(BuildInfo.WM_PUBLISH_OWNER,"d",Path.class,Path.class);h.field(BuildInfo.WM_PUBLISH_OWNER,"a");h.method("com.xiaomi.camera.basic.Global","getContext");
+        h.method("vf.b","U",String.class,String.class);h.method("vf.b","f",String.class);h.method(BuildInfo.WM_EXIF_OWNER,"d",h.type("vf.b"));h.method(BuildInfo.WM_EXIF_OWNER+"$a","d");h.field(BuildInfo.WM_EXIF_OWNER+"$a","b");
+        h.method("Du.a$a","a",String.class,boolean.class,boolean.class);h.field("zu.a","a");h.field("zu.a","b");h.method(BuildInfo.WM_TEXT_OWNER,BuildInfo.WM_TEXT_METHOD,String.class,String.class,boolean.class,boolean.class);h.field("vs.o","p");h.method(BuildInfo.WM_NODE_OWNER,BuildInfo.WM_NODE_METHOD);
         h.method("xs.a","a",Context.class,String.class);h.field("com.xiaomi.cam.watermark.b","c");
-        h.method("com.xiaomi.cam.watermark.b","e",Context.class,h.type("vs.g"),android.graphics.Bitmap.class,h.type("qs.b"),h.type("ss.e"),String.class,float.class,String.class,boolean.class,android.graphics.PorterDuff.Mode.class,h.type("Gg.Z"));
-        h.method("com.xiaomi.cam.watermark.b","f",Context.class,android.graphics.Bitmap.class,h.type("qs.b"),h.type("ss.e"),h.type("ws.a"),String.class,float.class,h.type("yu.e"),String.class,boolean.class,android.graphics.PorterDuff.Mode.class,h.type("Gg.Z"),int.class);
+        h.method("com.xiaomi.cam.watermark.b","e",Context.class,h.type("vs.g"),android.graphics.Bitmap.class,h.type("qs.b"),h.type(BuildInfo.WM_RENDER_LAYOUT),String.class,float.class,String.class,boolean.class,android.graphics.PorterDuff.Mode.class,h.type(BuildInfo.WM_RENDER_CONFIG));
+        h.method("com.xiaomi.cam.watermark.b","f",Context.class,android.graphics.Bitmap.class,h.type("qs.b"),h.type(BuildInfo.WM_RENDER_LAYOUT),h.type("ws.a"),String.class,float.class,h.type("yu.e"),String.class,boolean.class,android.graphics.PorterDuff.Mode.class,h.type(BuildInfo.WM_RENDER_CONFIG),int.class);
     }
     public static void install(com.aurora.camera.compat.Host host) {
         MetadataHooks.install(host.loader);
         RenderingHooks.install(host.loader);
         try {
             final Method publish=Class.forName("on.a",false,host.loader).getDeclaredMethod("f",String.class,String.class,String.class,String.class);
-            final Method entry=Class.forName("Gg.r",false,host.loader).getDeclaredMethod("d",Path.class,Path.class);
+            final Method entry=Class.forName(BuildInfo.WM_PUBLISH_OWNER,false,host.loader).getDeclaredMethod("d",Path.class,Path.class);
             if (publish.getReturnType()!=boolean.class || entry.getReturnType()!=void.class ||
                 !Modifier.isStatic(publish.getModifiers()) || !Modifier.isStatic(entry.getModifiers())) throw new NoSuchMethodException("publisher signature");
             publish.setAccessible(true); entry.setAccessible(true);
@@ -51,10 +53,10 @@ public final class WatermarkModule {
                     if (Boolean.TRUE.equals(publishing.get())) return;
                     Path candidate=(Path)p.args[0];if(candidate==null||candidate.getFileName()==null||!candidate.getFileName().toString().matches("mivi_\\d+\\.json"))return;
                     try {
-                        Context context=(Context)Class.forName("ud.A",false,host.loader).getDeclaredField("b").get(null);
+                        Context context=(Context)Class.forName("com.xiaomi.camera.basic.Global",false,host.loader).getDeclaredMethod("getContext").invoke(null);
                         String selected=context.getSharedPreferences("aurora_watermark_names",0).getString("selected","");
                         if(!selected.toLowerCase(java.util.Locale.ROOT).endsWith(" by leica")&&!selected.equalsIgnoreCase("leitzphone powered by xiaomi"))return;
-                        if(!Class.forName("Gg.r",false,host.loader).getDeclaredField("a").getBoolean(null)) {
+                        if(!Class.forName(BuildInfo.WM_PUBLISH_OWNER,false,host.loader).getDeclaredField("a").getBoolean(null)) {
                             log("SKIP native publication disabled"); return;
                         }
                     } catch(Throwable e) { Log.e(TAG,"Publisher gate unavailable",e); return; }
@@ -110,7 +112,7 @@ public final class WatermarkModule {
         ClassLoader loader=host.loader;
         byte[] original=null;
         try {
-            Context context=(Context)Class.forName("ud.A",false,loader).getDeclaredField("b").get(null);
+            Context context=(Context)Class.forName("com.xiaomi.camera.basic.Global",false,loader).getDeclaredMethod("getContext").invoke(null);
             if(context==null || source==null || target==null || source.getFileName()==null || !source.getFileName().toString().matches("mivi_\\d+\\.json")) return;
             String name=context.getSharedPreferences("aurora_watermark_names",0).getString("selected","");
             if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(" by leica") && !name.equalsIgnoreCase("leitzphone powered by xiaomi")) return;

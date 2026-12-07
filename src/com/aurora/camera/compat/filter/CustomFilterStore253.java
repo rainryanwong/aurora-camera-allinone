@@ -1,4 +1,6 @@
 package com.aurora.camera.compat.filter;
+import com.aurora.camera.compat.BuildInfo;
+import com.aurora.camera.compat.FilterContract;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -48,7 +50,7 @@ public final class CustomFilterStore253 {
     private final FilterWorkspace215 workspace;
     private final java.lang.reflect.Field workspaceModes,filterModes;
     public CustomFilterStore253(Host host,LutRuntime229 runtime)throws ReflectiveOperationException{
-        this.host=host;this.runtime=runtime;context=new Options229(host).context();catalog=new CameraFilterCatalog248(host);workspace=new FilterWorkspace215(host,runtime);workspaceModes=host.field("r2.Z0","a");filterModes=host.field("r2.t","e");
+        this.host=host;this.runtime=runtime;context=new Options229(host).context();catalog=new CameraFilterCatalog248(host);workspace=new FilterWorkspace215(host,runtime);workspaceModes=host.field(BuildInfo.FILTER_SELECTED_OWNER,"a");filterModes=host.field("r2.t","e");
     }
     private Object call(Object owner,String name,Object...args){return XposedHelpers.callMethod(owner,name,args);}
     private Class<?> type(String name){try{return host.type(name);}catch(ClassNotFoundException failure){throw new IllegalStateException(failure);}}
@@ -242,7 +244,14 @@ public final class CustomFilterStore253 {
         try{
             for(Map.Entry<String,String> item:parameters.entrySet())Files.createFile(temporary.resolve("p_"+item.getKey()+"_"+item.getValue()));
             Files.createFile(temporary.resolve("s_"+kind));Files.createFile(temporary.resolve("v_4"));
-            int order=0;for(RecipeCatalog219.Recipe existing:RecipeCatalog219.scan(workspaceRoot(),Collections.emptyMap()))if(existing.kind.equals(kind)&&existing.order<Integer.MAX_VALUE)order=Math.max(order,existing.order+1);
+            int count=0, order=0;
+            for(RecipeCatalog219.Recipe existing:RecipeCatalog219.scan(workspaceRoot(),Collections.emptyMap())){
+                if(!existing.kind.equals(kind))continue;
+                count++;
+                if(existing.order<Integer.MAX_VALUE)order=Math.max(order,existing.order+1);
+            }
+            if(count>=RecipeCatalog219.MAX_USER_RECIPES)
+                throw new IOException("滤镜配方数量已达上限"+RecipeCatalog219.MAX_USER_RECIPES+"个");
             Files.createFile(temporary.resolve("o_"+order));Files.move(temporary,target.toPath(),StandardCopyOption.ATOMIC_MOVE);
         }finally{deleteTree(temporary.toFile());}
     }

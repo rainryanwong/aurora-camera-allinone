@@ -3,6 +3,7 @@ package com.aurora.camera.compat.filter;
 import com.aurora.camera.diagnostics.HookDiagnostics;
 
 import android.view.View;
+import com.aurora.camera.compat.BuildInfo;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.StrictHook;
 import java.lang.reflect.Field;
@@ -14,15 +15,15 @@ final class DynamicFilterLabels257 {
     private final Method bind,label,accessibility,describe,selection,findHolder;
     private final Field resourceName,labelName,adapterRows,adapterOwner,panelRows,panelView,view;
     DynamicFilterLabels257(Host host,LutRuntime229 runtime)throws ReflectiveOperationException{
-        bind=host.method("com.android.camera.fragment.I","m",host.type("com.android.camera.data.data.d"));
-        label=host.method("com.android.camera.fragment.I","h",String.class);
-        accessibility=host.method("com.android.camera.fragment.d","x",View.class,int.class,boolean.class,boolean.class);
-        describe=host.method("com.android.camera.fragment.d","y",View.class,String.class,host.type("com.android.camera.fragment.d$e"),boolean.class);
-        selection=host.method("P9.i","Zs",int.class,int.class);
+        bind=host.method(BuildInfo.FP_LABEL_OWNER,BuildInfo.FP_LABEL_METHOD,host.type("com.android.camera.data.data.d"));
+        label=host.method(BuildInfo.FP_LABEL_OWNER,"h",String.class);
+        accessibility=host.method(BuildInfo.FP_ADAPTER,"x",View.class,int.class,boolean.class,boolean.class);
+        describe=host.method(BuildInfo.FP_ADAPTER,"y",View.class,String.class,host.type(BuildInfo.FP_ADAPTER+"$e"),boolean.class);
+        selection=host.method(BuildInfo.FP_PANEL,BuildInfo.FP_NOTIFY_METHOD,int.class,int.class);
         findHolder=host.method("androidx.recyclerview.widget.RecyclerView","findViewHolderForAdapterPosition",int.class);
         resourceName=host.field("com.android.camera.data.data.d","l");labelName=host.field("com.android.camera.data.data.d","o");
-        adapterRows=host.field("com.android.camera.fragment.d","f");adapterOwner=host.field("com.android.camera.fragment.d","e");
-        panelRows=host.field("P9.i","R");panelView=host.field("P9.i","M");
+        adapterRows=host.field(BuildInfo.FP_ADAPTER,"f");adapterOwner=host.field(BuildInfo.FP_ADAPTER,"e");
+        panelRows=host.field(BuildInfo.FP_PANEL,BuildInfo.FP_ROWS);panelView=host.field(BuildInfo.FP_PANEL,BuildInfo.FP_LIST);
         view=host.field("androidx.recyclerview.widget.RecyclerView$C","itemView");
     }
     private String name(Object row)throws IllegalAccessException{

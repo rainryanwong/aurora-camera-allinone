@@ -21,48 +21,37 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** Exact 1770 accessors; no dex replacement or invented host fields. */
-public final class GripMenuRuntime implements GripPolicy.Runtime,MenuMigration.Runtime {
-    private static final String ACTIVE="aurora.compat.grip.active";
-    public final GripPolicy grip=new GripPolicy(this);
-    public final MenuMigration migration=new MenuMigration(this);
-    public final Method keyDown,keyUp,lock,cancel,cancelVideo,cancelStreet,cancelPhoto,cancelDual,stops,slider,sanitize,
+public final class GripMenuRuntime extends GripFocusRuntime {
+    public final SavedCameraMenus savedMenus;
+    public final Method stops,slider,sanitize,
             accept,zoomKey,wheel,component,streetItems,streetSupport,streetSupportAlt,legendItems,nightItems,
             apertureTouch,streetInit,beautyInit,recordSetup,request;
-    private final Method getRunning,getGlobal,getComponent,front,focusSupported,getFocus,getFocusMode,focusProtocol,
-            focusVm,center,notify,focusLock,focusStart,focusCancel,logger,rangeProtocol,
-            savedMenu,menuKey,saveMenu,parentContains,parentEdit,parentPut,parentCommit,
+    private final Method getRunning,getGlobal,getComponent,front,rangeProtocol,
             protocolIndex,protocolRatio,zoomSupport,zoomAlternatives,defaultValue,callback,
             runningInit,runningRows,beautyRow,shineSupported,nightGlobal,streetMode,
             videoB,videoZ,currentModule,moduleMode,moduleState,moduleManager,managerReady,globalReady,
             apertureManager,componentAperture,apertureNext,apertureValid,apertureMessage,componentSet,
             focusBusyProtocol,menuBusyProtocol,ringProtocol,apertureProtocol,apertureUiProtocol,topProtocol,bottomProtocol,
             topHint,registeredUi;
-    private final Field managerField,moduleIndex,focusRect,focusPoint,stopValues,menuCamera,parent,
+    private final Field stopValues,
             ratio,b,c,d,e,beautyMode,beautyEnabled,beautyItems,beautyPanel,beautyWide,
             requestState,requestConfig,configMode,requestCaps,rowValue,apertureAvailable;
-    private final Class<?> nativeFocusType,zoomComponentType,beautyType,apertureType,apertureMenuType;
+    private final Class<?> zoomComponentType,beautyType,apertureType,apertureMenuType;
     private final Constructor<?> row,rangeMapper,initialBusy,menuBusy,ringMapper,apertureEnabled,apertureBusy,
             hideHint,apertureApply,refreshTop,apertureHint;
     private final Field defaultRange,featureSingleton;
     private final Method builderA,builderI,addRow,shineReady,stateReady;
 
     public GripMenuRuntime(Host host)throws ReflectiveOperationException{
+        super(host);
+        savedMenus=new SavedCameraMenus(host);
         Class<?> module=host.type("com.android.camera.module.u"),moduleApi=host.type("com.android.camera.module.a0");
-        Class<?> focus=host.type("v6.r");nativeFocusType=host.type("v6.q");
         Class<?> manager=host.type("k6.k"),running=host.type("v2.F0"),global=host.type("u2.Y");
-        Class<?> base=host.type("com.android.camera.data.data.c"),parentType=host.type("Xh.a");
+        Class<?> base=host.type("com.android.camera.data.data.c");
         Class<?> rowBuilder=host.type("b5.i$a"),rowType=host.type("b5.i");
         Class<?> caps=host.type("l9.g"),configuration=host.type("l9.j0"),cameraState=host.type("l9.i0");
         beautyType=host.type("v2.m0");apertureType=host.type("v2.k");apertureMenuType=host.type("r2.o0");
         zoomComponentType=host.type("v2.x0");
-        keyDown=m(host,module.getName(),"onKeyDown",boolean.class,false,int.class,KeyEvent.class);
-        keyUp=m(host,module.getName(),"onKeyUp",boolean.class,false,int.class,KeyEvent.class);
-        lock=m(host,module.getName(),"handleLockFocus",void.class,false);
-        cancel=m(host,module.getName(),"cancelFocus",void.class,false,boolean.class);
-        cancelVideo=m(host,"com.android.camera.module.VideoBase","cancelFocus",void.class,false,boolean.class);
-        cancelStreet=m(host,"com.android.camera.features.mode.street.StreetModule","cancelFocus",void.class,false,boolean.class);
-        cancelPhoto=m(host,"com.xiaomi.camera.module.PhotoBase","cancelFocus",void.class,false,boolean.class);
-        cancelDual=m(host,"com.xiaomi.microfilm.dualcam.mode.DualVideoModuleBase","cancelFocus",void.class,false,boolean.class);
         stops=m(host,"X5.f","a",void.class,false,int.class);
         slider=m(host,"X5.d","jh",void.class,false,int.class,int.class,boolean.class);
         sanitize=m(host,"com.android.camera.data.data.i","a",void.class,true,ArrayList.class);
@@ -82,28 +71,9 @@ public final class GripMenuRuntime implements GripPolicy.Runtime,MenuMigration.R
         request=m(host,"l9.y0","o2",CaptureRequest.Builder.class,false,int.class);
         getRunning=m(host,"g2.a","j",running,true);getGlobal=m(host,"g2.a","g",global,true);
         getComponent=m(host,"Xh.b","x",Object.class,false,Class.class);front=m(host,global.getName(),"N",boolean.class,false);
-        managerField=f(host,module.getName(),"mCameraManager",manager);moduleIndex=f(host,module.getName(),"mModuleIndex",int.class);
-        focusSupported=m(host,manager.getName(),"a1",boolean.class,false);getFocus=m(host,manager.getName(),"p0",focus,false);
-        getFocusMode=m(host,nativeFocusType.getName(),"getFocusMode",int.class,false);
-        focusRect=f(host,nativeFocusType.getName(),"N",Rect.class);focusPoint=f(host,nativeFocusType.getName(),"P",Point.class);
-        focusProtocol=m(host,"R6.u0","b",host.type("R6.u0"),true);
-        focusVm=m(host,"R6.u0","Vm",void.class,false,int.class,int.class,int.class);
-        center=m(host,nativeFocusType.getName(),"j0",void.class,false);
-        notify=m(host,module.getName(),"notifyFocusAreaUpdate",void.class,false,boolean.class);
-        focusLock=m(host,manager.getName(),"Y0",void.class,false,boolean.class);
-        focusStart=m(host,nativeFocusType.getName(),"l0",void.class,false,int.class);
-        focusCancel=m(host,focus.getName(),"cancelFocus",void.class,false,boolean.class);
-        logger=m(host,"com.android.camera.log.Log","v",void.class,true,String.class,String.class);
         stopValues=f(host,"X5.f","a",ArrayList.class);
         rangeProtocol=m(host,"W6.d","a",Optional.class,true);rangeMapper=ctor(host,"R5.u",int.class);
         defaultRange=sf(host,"h9.b","a",Range.class);
-        savedMenu=m(host,"u2.y","U",List.class,false,int.class);menuKey=m(host,"u2.y","getKey",String.class,false,int.class);
-        saveMenu=m(host,"u2.y","Y",void.class,false,ArrayList.class,boolean.class);
-        menuCamera=f(host,"u2.y","a",int.class);parent=f(host,base.getName(),"mParentDataItem",parentType);
-        parentContains=m(host,parentType.getName(),"f",boolean.class,false,String.class);
-        parentEdit=m(host,parentType.getName(),"g",parentType,false);
-        parentPut=m(host,parentType.getName(),"r",parentType,false,String.class,String.class);
-        parentCommit=m(host,parentType.getName(),"c",void.class,false);
         ratio=f(host,"r6.H0","a",float.class);b=f(host,"r6.H0","b",boolean.class);c=f(host,"r6.H0","c",boolean.class);
         d=f(host,"r6.H0","d",int.class);e=f(host,"r6.H0","e",host.type("r6.O0$c"));
         protocolIndex=m(host,"R6.M","I7",int.class,false,float.class,boolean.class,boolean.class);
@@ -155,25 +125,6 @@ public final class GripMenuRuntime implements GripPolicy.Runtime,MenuMigration.R
     }
     public Object running(Class<?> type){return call(getComponent,call(getRunning,null),type);}
     public boolean front(){return(Boolean)call(front,call(getGlobal,null));}
-    @Override public boolean active(Object owner){return Boolean.TRUE.equals(XposedHelpers.getAdditionalInstanceField(owner,ACTIVE));}
-    @Override public void active(Object owner,boolean value){XposedHelpers.setAdditionalInstanceField(owner,ACTIVE,value);}
-    @Override public Object manager(Object owner){return read(managerField,owner);}
-    @Override public boolean canFocus(Object manager){return(Boolean)call(focusSupported,manager);}
-    @Override public Object focus(Object manager){return call(getFocus,manager);}
-    @Override public boolean nativeFocus(Object focus){return nativeFocusType.isInstance(focus);}
-    @Override public int focusMode(Object focus){return(Integer)call(getFocusMode,focus);}
-    @Override public Rect focusRect(Object focus){return(Rect)read(focusRect,focus);}
-    @Override public Point focusPoint(Object focus){return(Point)read(focusPoint,focus);}
-    @Override public Object focusUi(){return call(focusProtocol,null);}
-    @Override public void focusUi(Object ui,int type,int x,int y){call(focusVm,ui,type,x,y);}
-    @Override public void centerFocus(Object focus){call(center,focus);}
-    @Override public void notifyFocus(Object owner,boolean value){call(notify,owner,value);}
-    @Override public int mode(Object owner){return(Integer)read(moduleIndex,owner);}
-    @Override public void focusLock(Object manager,boolean value){call(focusLock,manager,value);}
-    @Override public void originalLock(Object owner)throws Throwable{XposedBridge.invokeOriginalMethod(lock,owner,new Object[0]);}
-    @Override public void startFocus(Object focus,int type){call(focusStart,focus,type);}
-    @Override public void cancelNative(Object focus,boolean value){call(focusCancel,focus,value);}
-    @Override public void log(String message){call(logger,null,"AuroraN1G",message);}
     @SuppressWarnings("unchecked") public ArrayList<Float> stops(Object owner){return(ArrayList<Float>)read(stopValues,owner);}
     @SuppressWarnings("unchecked") public void addStops(Object owner,int mode){
         ArrayList<Float> values=stops(owner);if(!GripPolicy.stopMode(mode)||front()||values==null||!values.contains(1f))return;
@@ -181,12 +132,6 @@ public final class GripMenuRuntime implements GripPolicy.Runtime,MenuMigration.R
         final Range<Float> range=(Range<Float>)protocol.map((Function<Object,Object>)construct(rangeMapper,2)).orElse(read(defaultRange,null));
         GripPolicy.addStops(values,mode,false,value->range.contains(value));
     }
-    @Override public int camera(Object component){return(Integer)read(menuCamera,component);}
-    @Override public String key(Object component,int mode){return(String)call(menuKey,component,mode);}
-    @Override public boolean marked(Object component,String key){return(Boolean)call(parentContains,read(parent,component),key);}
-    @SuppressWarnings("unchecked") @Override public List<Integer> saved(Object component,int mode){return(List<Integer>)call(savedMenu,component,mode);}
-    @Override public void save(Object component,ArrayList<Integer> values){call(saveMenu,component,values,false);}
-    @Override public void mark(Object component,String key){Object data=read(parent,component);call(parentEdit,data);call(parentPut,data,key,"done");call(parentCommit,data);}
     @SuppressWarnings("unchecked") public void accept(Object owner,Object protocol){
         float initial=(Float)read(ratio,owner);int mode=(Integer)read(d,owner);
         int index=(Integer)call(protocolIndex,protocol,initial,read(b,owner),read(c,owner));

@@ -1,5 +1,7 @@
 package com.aurora.camera.compat.aperture;
 
+import com.aurora.camera.compat.BuildInfo;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
@@ -68,14 +70,14 @@ public final class ResetMirror {
             this.host = host;
             button = new ImageButton(root.getContext());
             // Existing professional-panel icon. No APK resource table or image replacement.
-            button.setImageResource(0x7f080761);
+            button.setImageResource(Integer.parseInt(BuildInfo.AP_RESET_ICON));
             button.setImageTintList(ColorStateList.valueOf(Color.WHITE));
             button.setScaleType(ImageView.ScaleType.FIT_CENTER);
             button.setBackgroundColor(Color.TRANSPARENT);
             int padding = dp(8);
             button.setPadding(padding, padding, padding, padding);
             CharSequence description = reset.getContentDescription();
-            button.setContentDescription(description == null ? "重置参数" : description);
+            button.setContentDescription(description == null ? "閲嶇疆鍙傛暟" : description);
             button.setVisibility(View.GONE);
             button.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View view) {

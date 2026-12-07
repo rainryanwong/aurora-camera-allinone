@@ -1,8 +1,10 @@
 package com.aurora.camera.compat.filter;
+import com.aurora.camera.compat.BuildInfo;
 
 import android.util.Log;
 import com.aurora.camera.compat.HookPlan;
 import com.aurora.camera.compat.Host;
+import com.aurora.camera.compat.FilterContract;
 import com.aurora.camera.compat.StrictHook;
 import com.aurora.camera.diagnostics.HookDiagnostics;
 import de.robv.android.xposed.XposedHelpers;
@@ -27,22 +29,22 @@ public final class CamStyleBindingHooks implements HookPlan {
     public CamStyleBindingHooks(Host host) throws ReflectiveOperationException {
         workspace = new FilterWorkspace215(host);
         filterType = host.type("r2.t");
-        Class<?> panel = host.type("com.android.camera.features.mode.capture.T");
-        show = host.method(panel, "eu");
-        panelWorkspace = host.field("U9.M", "V");
-        panelAdapter = host.field("U9.M", "Q");
-        panelMode = host.field("com.android.camera.fragment.h", "mCurrentMode");
-        rowBinding = host.field("com.android.camera.features.mode.capture.e", "M");
-        originalCache = host.field("com.android.camera.features.mode.capture.e", "P");
+        Class<?> panel = host.type(BuildInfo.WS_SHOW_OWNER);
+        show = host.method(panel, BuildInfo.WS_SHOW_METHOD);
+        panelWorkspace = FilterContract.fieldOfType(host.type(BuildInfo.FILTER_PANEL),host.type("U9.a"));
+        panelAdapter = FilterContract.fieldOfType(host.type(BuildInfo.FILTER_PANEL),host.type("U9.b"));
+        panelMode = host.field(BuildInfo.WS_FRAGMENT, "mCurrentMode");
+        rowBinding = FilterContract.fieldOfType(host.type("com.android.camera.features.mode.capture.e"),host.type("com.android.camera.data.data.d"));
+        originalCache = FilterContract.fieldOfType(host.type("com.android.camera.features.mode.capture.e"),Boolean.class);
         itemId = host.field("com.android.camera.data.data.d", "r");
-        initialize = host.method("v2.U", "e", int.class);
-        cloudInitialize = host.method("v2.U", "d", int.class, Map.class);
-        cloudCatalog = host.method("ti.e", "b");
+        initialize = host.method(BuildInfo.WS_APPLY_OWNER, "e", int.class);
+        cloudInitialize = host.method(BuildInfo.WS_APPLY_OWNER, BuildInfo.WS_APPLY_METHOD, int.class, Map.class);
+        cloudCatalog = host.method(BuildInfo.WS_CLOUD_OWNER, BuildInfo.WS_CLOUD_METHOD);
         repository = host.method("g2.a", "a");
         component = host.method("Xh.b", "x", Class.class);
         items = host.method("r2.a", "getItems");
-        key = host.method("v2.U", "getKey", int.class);
-        parameter = host.method("U9.S", "H", String.class);
+        key = host.method(BuildInfo.WS_APPLY_OWNER, "getKey", int.class);
+        parameter = host.method(BuildInfo.FILTER_ROW, BuildInfo.WS_PARAM_METHOD, String.class);
         notifyAdapter = host.method("androidx.recyclerview.widget.RecyclerView$g", "notifyDataSetChanged");
     }
 

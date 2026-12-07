@@ -14,25 +14,16 @@ public final class AiEntryHooks {
     private static final String RUN = "aurora.compat.ai.entryRun";
     private static final String ACCOUNT = "aurora.compat.ai.accountScope";
     private AiEntryHooks() {}
-    public static HookPlan resolve(Host host) throws ReflectiveOperationException {
-        final Method run = host.method("E1.W0", "run");
-        final Field variant = host.field("E1.W0", "a");
-        final Field activity = host.field("E1.W0", "b");
-        final Field cameraHandler = host.field("com.android.camera.a", "V0");
+    public static HookPlan modelCompatibility(Host host) throws ReflectiveOperationException {
+        final Method run = host.method(BuildInfo.AI_STARTUP_OWNER, BuildInfo.AI_STARTUP_METHOD);
+        final Field variant = host.field(BuildInfo.AI_STARTUP_OWNER, BuildInfo.AI_STARTUP_VARIANT);
+        final Field activity = host.field(BuildInfo.AI_STARTUP_OWNER, BuildInfo.AI_STARTUP_ACTIVITY);
+        final Field cameraHandler = host.field(BuildInfo.AI_STARTUP_HANDLER_OWNER, BuildInfo.AI_STARTUP_HANDLER_METHOD);
         final Method send = Handler.class.getDeclaredMethod("sendEmptyMessage", int.class);
-        final Method handle = host.method("com.android.camera.a$c", "handleMessage", Message.class);
-        final Method workflow = host.method("S5.M", "d", host.type("com.android.camera.Camera"),
-                ArrayList.class, int.class, host.type("Bo.a"), host.type("Ak.s"));
-        final Method account = host.method("S5.f", "b", Context.class);
-        if (variant.getType() != int.class || run.getReturnType() != void.class
-                || account.getReturnType() != boolean.class || handle.getReturnType() != void.class)
-            throw new NoSuchMethodException("F11 entry/message/account contract");
-        send.setAccessible(true);
         return new HookPlan() {
-            public String id() { return "F11.ai-entry-account-messages"; }
+            public String id() { return "F11.ai-startup-model-compatibility"; }
             public void install() {
                 final ThreadLocal<Object> runHandler = new ThreadLocal<>();
-                final ThreadLocal<Object> accountContext = new ThreadLocal<>();
                 HookDiagnostics.hookMethod(run, new StrictHook() {
                     @Override protected void before(MethodHookParam p) throws Throwable {
                         p.setObjectExtra(RUN, runHandler.get());
@@ -53,6 +44,23 @@ public final class AiEntryHooks {
                             p.setResult(false); // No message was enqueued; the deleted call had no result consumer.
                     }
                 });
+            }
+        };
+    }
+
+    public static HookPlan resolve(Host host) throws ReflectiveOperationException {
+        final HookPlan model = modelCompatibility(host);
+        final Method handle = host.method("com.android.camera.a$c", "handleMessage", Message.class);
+        final Method workflow = host.method("S5.M", "d", host.type("com.android.camera.Camera"),
+                ArrayList.class, int.class, host.type("Bo.a"), host.type("Ak.s"));
+        final Method account = host.method("S5.f", "b", Context.class);
+        if (account.getReturnType() != boolean.class || handle.getReturnType() != void.class)
+            throw new NoSuchMethodException("F11 entry/message/account contract");
+        return new HookPlan() {
+            public String id() { return "F11.ai-entry-account-messages"; }
+            public void install() {
+                final ThreadLocal<Object> accountContext = new ThreadLocal<>();
+                model.install();
                 HookDiagnostics.hookMethod(handle, new StrictHook() {
                     @Override protected void before(MethodHookParam p) {
                         // Actual packed-switch starts at 1; its removed toast branch is 13.

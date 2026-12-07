@@ -8,12 +8,9 @@ import java.lang.reflect.Method;
 /** F28: keep the existing binding/animation and hide only the exact stock icon. */
 public final class AiIconHooks {
     private AiIconHooks() {}
-    // Mapping data for the SHA-pinned 1770 resource table, not a cross-version ID.
-    private static final int SMART_COMPOSITION_ID = 0x7f0b0097;
 
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
-        final Method bind = host.method("com.android.camera.features.mode.ai.FragmentAi",
-                "us", int.class, View.class);
+        final Method bind = host.method(BuildInfo.AI_ICON_BIND_OWNER, BuildInfo.AI_ICON_BIND_METHOD, int.class, View.class);
         if (bind.getReturnType() != View.class)
             throw new NoSuchMethodException("F28 FragmentAi.us return type");
         return new HookPlan() {
@@ -21,9 +18,10 @@ public final class AiIconHooks {
             public void install() {
                 HookDiagnostics.hookMethod(bind, new StrictHook() {
                     @Override protected void after(MethodHookParam p) {
-                        if (!p.hasThrowable() && (Integer) p.args[0] == SMART_COMPOSITION_ID) {
+                        if (!p.hasThrowable() && p.getResult() instanceof View) {
                             View icon = (View) p.getResult();
-                            if (icon != null) icon.setVisibility(View.GONE);
+                            int smart = icon.getResources().getIdentifier("ai_feature_smart_composition", "id", "com.android.camera");
+                            if (smart != 0 && smart == (Integer) p.args[0]) icon.setVisibility(View.GONE);
                         }
                     }
                 });

@@ -11,6 +11,7 @@ import android.graphics.Paint;
 import android.net.Uri;
 import android.util.Log;
 import com.aurora.camera.compat.Host;
+import com.aurora.camera.compat.LatestPhotoHooks.SaveBindings;
 import com.aurora.camera.compat.StrictHook;
 import com.aurora.camera.diagnostics.ObservedHook;
 import de.robv.android.xposed.XposedHelpers;
@@ -50,39 +51,52 @@ public final class M3SaveCompletion261 {
     private final Listener listener;
     private final BiPredicate<Uri, Uri> sameImage;
 
-    public M3SaveCompletion261(Host h, Listener listener, BiPredicate<Uri, Uri> sameImage)
+    public M3SaveCompletion261(Host h, SaveBindings bindings, Listener listener, BiPredicate<Uri, Uri> sameImage)
             throws ReflectiveOperationException {
         this.listener = listener;
         this.sameImage = sameImage;
-        Class<?> task = h.type("Sh.s"), thumbnail = h.type("E1.a5");
-        storage = new Method[]{h.method("t7.d", "a", task), h.method("t7.e", "a", task)};
-        update = h.method("l7.J", "invoke");
-        insert = h.method("l7.H", "invoke");
-        updateWriter = h.field("l7.J", "b");
-        insertWriter = h.field("l7.H", "f");
-        writerTask = h.field("l1.a", "b");
+        captureStart = bindings.captureStart;
+        Class<?> task = captureStart.getReturnType(), thumbnail = bindings.thumbnail;
+        storage = new Method[]{bindings.normal, bindings.parallel};
+        update = bindings.update;
+        insert = bindings.insert;
+        updateWriter = h.field(update.getDeclaringClass(), "b");
+        insertWriter = h.field(insert.getDeclaringClass(), "f");
+        if (updateWriter.getType() != insertWriter.getType())
+            throw new NoSuchFieldException("M3 insert/update writers do not share a task wrapper");
+        writerTask = taskPayload(updateWriter.getType());
         taskMetadata = h.field(task, "b");
         taskSave = h.field(task, "k");
         taskImage = h.field(task, "a");
-        mode = h.field("Sh.a", "g");
-        name = h.field("Sh.C", "b");
-        callback = h.field("Sh.C", "l");
-        orientation = h.field("Sh.B", "c");
+        mode = h.field(taskMetadata.getType(), "g");
+        name = h.field(taskSave.getType(), "b");
+        callback = h.field(taskSave.getType(), "l");
+        orientation = h.field(taskImage.getType(), "c");
         repository = h.method("g2.a", "a");
         component = h.method("Xh.b", "x", Class.class);
         legendary = h.type("r2.B");
         value = h.method("com.android.camera.data.data.c", "getComponentValue", int.class);
         context = h.method("com.xiaomi.camera.basic.Global", "getContext");
         makeThumbnail = h.method(thumbnail, "d", Uri.class, Bitmap.class, int.class, boolean.class);
-        publishThumbnail = h.method("l7.C", "e", thumbnail, boolean.class);
+        publishThumbnail = bindings.publish;
         thumbnailSize = h.method(thumbnail, "s", long.class);
-        captureStart = h.method("com.android.camera.module.Camera2Module", "onCaptureStart",
-                task, h.type("l9.r0"));
         copyTask = task.getDeclaredConstructor(task);
-        previewStorage = h.method("t7.h", "h", task);
-        postThumbnail = h.method("b7.a", "e", thumbnail, boolean.class);
+        previewStorage = bindings.preview;
+        postThumbnail = bindings.post;
         thumbnailBitmap = h.field(thumbnail, "b");
         thumbnailUri = h.field(thumbnail, "a");
+    }
+
+    private static Field taskPayload(Class<?> writer) throws NoSuchFieldException {
+        Field payload = null;
+        for (Field field : writer.getDeclaredFields()) {
+            if (field.getType() != Object.class || java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+            if (payload != null) throw new NoSuchFieldException("Ambiguous M3 writer task on " + writer.getName());
+            payload = field;
+        }
+        if (payload == null) throw new NoSuchFieldException("Missing M3 writer task on " + writer.getName());
+        payload.setAccessible(true);
+        return payload;
     }
 
     public boolean selected() throws ReflectiveOperationException {

@@ -2,6 +2,7 @@ package com.aurora.camera.compat.filter;
 
 import com.aurora.camera.diagnostics.HookDiagnostics;
 
+import com.aurora.camera.compat.BuildInfo;
 import com.aurora.camera.compat.Host;
 import com.aurora.camera.compat.StrictHook;
 import java.lang.ref.WeakReference;
@@ -11,26 +12,27 @@ import java.util.List;
 
 /** Register the existing native PictureStyle attribute in the same main preview graph. */
 public final class CamStylePreview249 {
-    private final Method state,mode,facing,controller,provider,workspace,original,add,write;
-    private final Field intent,mainEngine,rows,selected;
+    private final Method controller,add,write;
+    private final Field mainEngine;
     private final Object picture;
-    private final Class<?> rear;
-    public CamStylePreview249(Host h)throws ReflectiveOperationException {
-        state=h.method("g2.a","g");mode=h.method("u2.Y","D",int.class);facing=h.method("u2.Y","B");intent=h.field("u2.Y","u");
+    private final FilterWorkspace215 workspace;
+    public CamStylePreview249(Host h,FilterWorkspace215 workspace)throws ReflectiveOperationException {
+        this.workspace=workspace;
         controller=h.method("com.xiaomi.camera.effect.EffectController","u");mainEngine=h.field("com.xiaomi.camera.effect.EffectController","V");
-        provider=h.method("g2.a","e");workspace=h.method("y2.a","a",Class.class);rear=h.type("com.android.camera.features.mode.capture.k");
-        rows=h.field("com.xiaomi.microfilm.vlog.vv.v","mItemList");selected=h.field("U9.S","n");original=h.method("com.android.camera.features.mode.capture.e","b0");
-        picture=h.field("Ku.d","P").get(null);add=h.method("F8.j","V0",h.type("Ku.d"));write=h.method("F8.j","W0",h.type("Ku.d"),Object[].class);
-
+        Class<?> renderNode=h.type("Ku.d");
+        picture=Enum.valueOf(renderNode.asSubclass(Enum.class),"RENDERER_TYPE_PICTURE_STYLE");
+        add=h.method(BuildInfo.FR_ADD_OWNER,BuildInfo.FR_ADD_METHOD,renderNode);
+        write=h.method(BuildInfo.FR_WRITE_OWNER,BuildInfo.FR_WRITE_METHOD,renderNode,Object[].class);
     }
+    public Object pictureNode(){return picture;}
     private boolean eligible(Object engine)throws ReflectiveOperationException {
-        Object current=state.invoke(null);if((Integer)mode.invoke(current,intent.getInt(current))!=163||(Integer)facing.invoke(current)==1)return false;
+        if(workspace.currentMode()!=163||workspace.frontFacing())return false;
         Object reference=mainEngine.get(controller.invoke(null));
         if(!(reference instanceof WeakReference)||((WeakReference<?>)reference).get()!=engine)return false;
-        Object owner=workspace.invoke(provider.invoke(null),rear);
+        Object owner=workspace.obtain.invoke(workspace.provider.invoke(null),workspace.rear);
         CamStyleAccess260.lock();try{
-        Object loaded=rows.get(owner);if(!(loaded instanceof List))return false;
-        for(Object row:(List<?>)loaded)if(selected.getBoolean(row)&&!(Boolean)original.invoke(row))return true;
+        Object loaded=workspace.rawList.get(owner);if(!(loaded instanceof List))return false;
+        for(Object row:(List<?>)loaded)if(workspace.selected.getBoolean(row)&&!(Boolean)workspace.isOriginal.invoke(row))return true;
         return false;
         }finally{CamStyleAccess260.unlock();}
     }

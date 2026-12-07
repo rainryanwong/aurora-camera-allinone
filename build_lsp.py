@@ -1,4 +1,4 @@
-"""Offline build for the independent stock-1770 camera migration candidate.
+"""Offline build for the independent stock-2230 camera compatibility module.
 
 Uses the installed JDK/Android SDK and compile-only Xposed declarations. Signing
 passwords are supplied through AURORA_LSP_KS_PASS and AURORA_LSP_KEY_PASS; they are
@@ -27,9 +27,9 @@ SDK = Path("D:/DevTools/AndroidSdk/platforms/android-37.0/android.jar")
 DEFAULT_KEYSTORE = Path("D:/cam18pm/m3-port/m3-v16-probe-debug.jks")
 PACKAGE = "com.aurora.camera.compat"
 ENTRY = PACKAGE + ".CompatModule"
-VERSION = "0.3.24"
-VERSION_CODE = 10325
-STOCK_SHA256 = "e25b1ed5581baddd4e1d7f1ae60c1e0f1b1251645df5ba90dfbb9c42953b4a07"
+VERSION = "0.4.12"
+VERSION_CODE = 10414
+LEGACY_STOCK_SHA256 = "e25b1ed5581baddd4e1d7f1ae60c1e0f1b1251645df5ba90dfbb9c42953b4a07"
 
 
 def sha256(path: Path) -> str:
@@ -59,13 +59,30 @@ def run(arguments: list[object], work: Path, name: str) -> str:
     return output
 
 
+def ambilight_config(stock_apk: Path, module_config: Path) -> bytes:
+    # Carry forward all stock split versions. Only the local file delivery changes.
+    with zipfile.ZipFile(stock_apk) as stock:
+        original = stock.read("assets/" + module_config.name)
+    config = json.loads(original)
+    local = next(row for row in json.loads(module_config.read_bytes())["splits"] if row["splitName"] == "ambilight")
+    for row in config["splits"]:
+        if row["splitName"] == "ambilight" and (row["md5"], row["size"]) == (local["md5"], local["size"]):
+            row.update(builtIn=True, url=local["url"])
+            return json.dumps(config, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return original
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--unsigned", action="store_true", help="build an explicitly unsigned development APK"
     )
     parser.add_argument("--output-name", help="unique APK filename under release/; existing files are never replaced")
+    parser.add_argument("--camera-apk", type=Path, default=Path(
+        "D:/cam18pm/inputs/madrid-OS4.0.31.0.XEOCNXM/MiuiCamera.apk"),
+        help="stock APK used to resolve and bind camera interfaces")
     args = parser.parse_args()
+    stock_digest = sha256(args.camera_apk)
 
     source_paths = sorted((ROOT / "src").rglob("*.java"))
     stub_paths = sorted((ROOT / "api-stubs").rglob("*.java"))
@@ -109,9 +126,11 @@ def main() -> None:
 
     # Other feature authors can still edit the live tree. Compile and package only
     # these captured bytes, and never report later source hashes as build inputs.
+    resolver_sources = sorted((ROOT / "tools").glob("*Bindings.java"))
+    tool_sources = [ROOT / "tools/AssembleWatermark.java", *resolver_sources]
     captured_inputs = {
         path.relative_to(ROOT).as_posix(): path.read_bytes()
-        for path in source_paths + stub_paths + asset_paths + native_paths + native_producer_paths + sorted((ROOT / "port-smali").rglob("*.smali")) + sorted(p for p in (ROOT / "res").rglob("*") if p.is_file()) + [ROOT / "tools/AssembleWatermark.java"]
+        for path in source_paths + stub_paths + asset_paths + native_paths + native_producer_paths + sorted((ROOT / "port-smali").rglob("*.smali")) + sorted(p for p in (ROOT / "res").rglob("*") if p.is_file()) + tool_sources
     }
     input_hashes = {name: hashlib.sha256(data).hexdigest() for name, data in captured_inputs.items()}
     builder_hash = sha256(Path(__file__).resolve())
@@ -128,6 +147,9 @@ def main() -> None:
     stub_paths = [snapshot / name for name in input_hashes if name.startswith("api-stubs/")]
     asset_paths = [snapshot / name for name in input_hashes if name.startswith("assets/")]
     asset_root = snapshot / "assets"
+    split_source = asset_root / "ambilight/qigsaw_5.0.0.0_2.0.json"
+    split_config = work / split_source.name
+    split_config.write_bytes(ambilight_config(args.camera_apk, split_source))
 
     tree = work / "package"
     for name in input_hashes:
@@ -142,10 +164,15 @@ def main() -> None:
     <queries>
         <package android:name="com.android.camera"/>
         <package android:name="com.miui.mediaeditor"/>
+        <package android:name="io.github.a13e300.ksuwebui"/>
+        <package android:name="me.weishu.kernelsu"/>
+        <package android:name="com.rifsxd.ksunext"/>
+        <package android:name="me.bmax.apatch"/>
+        <package android:name="com.topjohnwu.magisk"/>
     </queries>
-    <application android:label="6.8Cam原包适配" android:allowBackup="false" android:hasCode="true">
+    <application android:label="6.8Cam原包适配" android:icon="@mipmap/camera_icon" android:allowBackup="false" android:hasCode="true">
         <meta-data android:name="xposedmodule" android:value="true"/>
-        <meta-data android:name="xposeddescription" android:value="Aurora 1770原包适配与滤镜管理"/>
+        <meta-data android:name="xposeddescription" android:value="小米 14 Ultra（Aurora）相机 6.8.002230.0 原包适配与滤镜管理"/>
         <meta-data android:name="xposedminversion" android:value="93"/>
         <meta-data android:name="xposedscope" android:resource="@array/xposed_scope"/>
         <provider android:name=".sharedlut.LutShare246Provider"
@@ -158,6 +185,14 @@ def main() -> None:
             android:authorities="com.aurora.camera.compat.preview"
             android:exported="true" android:permission="android.permission.DUMP"
             android:grantUriPermissions="false"/>
+        <activity android:name=".trace.FaultNotification$OpenDiagnostics"
+            android:exported="false" android:excludeFromRecents="true" android:noHistory="true"
+            android:launchMode="singleTop" android:theme="@style/Cam18FaultDialog"/>
+        <receiver android:name=".trace.FaultNotification$Receiver"
+            android:exported="true" android:directBootAware="true"/>
+        <provider android:name=".trace.FaultNotification"
+            android:authorities="com.aurora.camera.compat.diagnostics"
+            android:exported="true" android:directBootAware="true" android:grantUriPermissions="false"/>
         <receiver android:name=".trace.PreviewNotification$Mark" android:exported="false"/>
     </application>
 </manifest>
@@ -169,15 +204,43 @@ def main() -> None:
     )
     (tree / "assets/xposed_init").write_text(ENTRY + "\n", encoding="utf-8")
 
+    inspector = work / "inspector"
+    inspector.mkdir()
+    run([JAVA / "javac.exe", "-encoding", "UTF-8", "-d", inspector,
+         snapshot / "src/com/aurora/camera/compat/editor/abi250/Dex250.java",
+         *[snapshot / "tools" / path.name for path in resolver_sources]], work, "compile-camera-resolver")
+    run([JAVA / "java.exe", "-cp", inspector, "ResolveCameraBindings",
+                   args.camera_apk], work, "resolve-camera-bindings")
+    symbols = (work / "resolve-camera-bindings.stdout.bin").read_text(encoding="utf-8").splitlines()
+    declarations = []
+    for line in symbols:
+        role, *values = line.split("\t")
+        if len(values) == 2:
+            owner, method = values
+            declarations.append(f"public static final String {role}_OWNER = {json.dumps(owner)}, "
+                                f"{role}_METHOD = {json.dumps(method)};")
+        elif len(values) == 1 and values[0] in ("true", "false"):
+            declarations.append(f"public static final boolean {role} = {values[0]};")
+        elif len(values) == 1:
+            declarations.append(f"public static final String {role} = {json.dumps(values[0])};")
+        else:
+            raise ValueError(f"invalid camera binding: {line!r}")
+    declarations.append(f'public static final String STOCK_SHA256 = "{stock_digest}";')
+    declarations.append(f'public static final boolean LEGACY_CAMERA = {str(stock_digest == LEGACY_STOCK_SHA256).lower()};')
     version_source = work / "BuildInfo.java"
     version_source.write_text(
-        f'package {PACKAGE}; final class BuildInfo {{ static final String VERSION = "{VERSION}"; '
-        f'static final long VERSION_CODE = {VERSION_CODE}L; }}\n',
+        f'package {PACKAGE}; public final class BuildInfo {{ public static final String VERSION = "{VERSION}"; '
+        f'public static final long VERSION_CODE = {VERSION_CODE}L; {" ".join(declarations)} }}\n',
         encoding="utf-8",
     )
+    generated = work / "generated"
+    generated.mkdir()
+    run([BT / "aapt.exe", "package", "-f", "-M", tree / "AndroidManifest.xml",
+         "-S", tree / "res", "-I", SDK, "-F", work / "resources.apk", "-J", generated], work, "aapt")
+    resources_source = generated / "R.java"
     javac_sources = work / "javac-sources.txt"
     javac_sources.write_text(
-        "\n".join(f'"{path.as_posix()}"' for path in (version_source, *source_paths, *stub_paths)) + "\n",
+        "\n".join(f'"{path.as_posix()}"' for path in (version_source, resources_source, *source_paths, *stub_paths)) + "\n",
         encoding="utf-8",
     )
     run([JAVA / "javac.exe", "--release", "8", "-encoding", "UTF-8", "-cp", SDK,
@@ -192,8 +255,6 @@ def main() -> None:
     run([JAVA / "java.exe", "-cp", str(work / "assembler") + ";" + str(apktool), "AssembleWatermark", snapshot / "port-smali", work / "watermark-helpers.dex"], work, "assembler")
     run([BT / "d8.bat", "--min-api", "31", "--lib", SDK, "--output", work / "dex",
          work / "module.jar", work / "watermark-helpers.dex"], work, "d8")
-    run([BT / "aapt.exe", "package", "-f", "-M", tree / "AndroidManifest.xml",
-         "-S", tree / "res", "-I", SDK, "-F", work / "resources.apk"], work, "aapt")
 
     watermark_library = work / "libvideowmyuv.so"
     run([CLANG, "--target=aarch64-linux-android31", "-O2", "-fPIC", "-shared", "-Wall", "-Werror",
@@ -212,7 +273,7 @@ def main() -> None:
             archive_name = "assets/" + source_asset.relative_to(asset_root).as_posix()
             if archive_name in packaged_names:
                 raise RuntimeError(f"source asset conflicts with generated APK entry: {archive_name}")
-            apk.write(source_asset, archive_name)
+            apk.write(split_config if source_asset == split_source else source_asset, archive_name)
             packaged_names.add(archive_name)
         apk.write(watermark_library, "lib/arm64-v8a/" + watermark_library.name, zipfile.ZIP_STORED)
         for source_native in native_paths:
@@ -244,12 +305,12 @@ def main() -> None:
             raise RuntimeError("candidate Xposed entry differs from declared identity")
         for source_asset in asset_paths:
             archive_name = "assets/" + source_asset.relative_to(asset_root).as_posix()
-            if hashlib.sha256(apk.read(archive_name)).hexdigest() != sha256(source_asset):
+            if hashlib.sha256(apk.read(archive_name)).hexdigest() != sha256(split_config if source_asset == split_source else source_asset):
                 raise RuntimeError(f"candidate asset differs from source: {archive_name}")
 
     current_input_paths = {path.relative_to(ROOT).as_posix(): path
                            for folder in ("src", "api-stubs", "assets", "port-smali", "res", "tools", "native/auth239", "native/editor291")
-                           for path in (ROOT / folder).rglob("*") if path.is_file() and (folder != "tools" or path.name == "AssembleWatermark.java")}
+                           for path in (ROOT / folder).rglob("*") if path.is_file() and (folder != "tools" or path in tool_sources)}
     current_input_paths.update({path.relative_to(ROOT).as_posix(): path for path in native_producer_paths})
     changed_since_snapshot = sorted(
         name for name in set(input_hashes) | set(current_input_paths)
@@ -259,7 +320,7 @@ def main() -> None:
     report = {
         "artifact": str(output), "sha256": sha256(output), "bytes": output.stat().st_size,
         "package": PACKAGE, "version": VERSION, "version_code": VERSION_CODE,
-        "target_stock_apk_sha256": STOCK_SHA256, "target_device": "aurora",
+        "target_stock_apk_sha256": stock_digest, "target_device": "aurora",
         "scope": ["com.android.camera", "com.miui.mediaeditor"], "work": str(work),
         "signature_verified": not args.unsigned, "alignment_16kb_verified": True,
         "zip_integrity_verified": True, "installed": False, "runtime_verified": False,

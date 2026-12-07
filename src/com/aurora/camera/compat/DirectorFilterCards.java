@@ -13,15 +13,15 @@ import java.util.WeakHashMap;
 /** Restores the two adapter-only spacers expected by the master filter panel. */
 final class DirectorFilterCards {
     private static final int DIRECTOR = 164;
-    private static final int VERTICAL_CARD_SIZE = 0x7f0706d0; // R.dimen.c85
+    private static final int VERTICAL_CARD_SIZE = Integer.parseInt(BuildInfo.DIRECTOR_FILTER_CARD_SIZE);
     private static final String CARD_SCOPE = "director-filter-cards";
 
     private DirectorFilterCards() {}
 
     static Runnable prepare(Host host) throws ReflectiveOperationException {
-        Class<?> menuAdapter = host.type("P9.n");
-        Class<?> adapterData = host.type("com.android.camera.fragment.d");
-        Class<?> adapterLayout = host.type("com.android.camera.fragment.o");
+        Class<?> menuAdapter = host.type(BuildInfo.DIRECTOR_FILTER_ADAPTER);
+        Class<?> adapterData = host.type(BuildInfo.DIRECTOR_FILTER_ADAPTER_DATA);
+        Class<?> adapterLayout = host.type(BuildInfo.DIRECTOR_FILTER_ADAPTER_LAYOUT);
         Class<?> holder = host.type("androidx.recyclerview.widget.RecyclerView$C");
         Class<?> component = host.type("com.android.camera.data.data.c");
         Constructor<?> initializeAdapter = adapterData.getDeclaredConstructor(Context.class, component, boolean.class);
@@ -33,8 +33,8 @@ final class DirectorFilterCards {
         Method bind = host.method(adapterLayout, "onBindViewHolder", holder, int.class);
         Method itemText = host.method(adapterData, "u", int.class);
         Field holderView = host.field(holder, "itemView");
-        Method initPanel = host.method("com.android.camera.fragment.u0", "initView", View.class);
-        Field mode = host.field("com.android.camera.fragment.h", "mCurrentMode");
+        Method initPanel = host.method(BuildInfo.DIRECTOR_FILTER_TEXT_OWNER, "initView", View.class);
+        Field mode = host.field(BuildInfo.DIRECTOR_FRAGMENT, "mCurrentMode");
         Method vertical = host.method("K2.b", "W");
         Method screenWidth = host.method("K2.b", "k");
         String strip = "com.android.camera2.compat.theme.custom.mm.filter.MasterFilterSelectView";

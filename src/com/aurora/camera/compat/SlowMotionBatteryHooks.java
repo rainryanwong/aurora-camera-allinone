@@ -10,8 +10,8 @@ final class SlowMotionBatteryHooks {
     private SlowMotionBatteryHooks() {}
 
     static HookPlan resolve(Host host) throws ReflectiveOperationException {
-        Method checkHighSpeedRecording = host.method("X9.R0", "m7");
-        Method batteryAtMost = host.method("com.android.camera.b", "a", int.class);
+        Method checkHighSpeedRecording = host.method(BuildInfo.SLOW_GATE_OWNER, BuildInfo.SLOW_GATE_METHOD);
+        Method batteryAtMost = host.method(BuildInfo.SLOW_BATTERY_OWNER, BuildInfo.SLOW_BATTERY_METHOD, int.class);
         ThreadLocal<Boolean> bypassBattery = new ThreadLocal<>();
 
         return new HookPlan() {

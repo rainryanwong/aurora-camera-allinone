@@ -15,21 +15,21 @@ import java.util.Optional;
 /** Photo style gestures use the stock style transaction and popup controller. */
 public final class PhotoStyleSwitchHooks {
     private static final String KEY="aurora_photo_style_switch";
-    private static final int POPUP_GROUP=0x7f0b0b62;
+
     private static final String[] TITLES={"原生","选择后关闭面板","顺序切换"};
     private PhotoStyleSwitchHooks(){}
     public static HookPlan resolve(Host h)throws ReflectiveOperationException {
         Options229 options=new Options229(h);
         MiuixDialogs dialogs=new MiuixDialogs(h);
         Method settings=h.method("com.android.camera.fragment.settings.CameraCapturePreferenceFragment","registerPreferenceListener");
-        Method click=h.method("X9.i0","X9",View.class),refresh=h.method("X9.i0","X0",int[].class);
-        Field mode=h.field("X9.i0","k");
+        Method click=h.method(BuildInfo.STYLE_CLICK_OWNER,BuildInfo.STYLE_CLICK_METHOD,View.class),refresh=h.method(BuildInfo.STYLE_REFRESH_OWNER,BuildInfo.STYLE_REFRESH_METHOD,int[].class);
+        Field mode=h.field(BuildInfo.STYLE_CLICK_OWNER,"k");
         Class<?> styleType=h.type("r2.m");
         Method repo=h.method("g2.a","a"),get=h.method("Xh.b","x",Class.class);
-        Method value=h.method(styleType,"getComponentValue",int.class),nextValue=h.method(styleType,"m",int.class);
+        Method value=h.method(styleType,"getComponentValue",int.class),nextValue=h.method(styleType,BuildInfo.STYLE_NEXT_METHOD,int.class);
         Method disabled=h.method(styleType,"getDisableReasonString",Context.class),closed=h.method(styleType,"s",int.class),reopen=h.method(styleType,"v",int.class,boolean.class);
-        Method clearMutex=h.method("com.android.camera.data.data.F","a",int.class),clearStyle=h.method("com.android.camera.data.data.n","X0");
-        Method config=h.method("R6.D","a"),apply=h.method("R6.D","qd",String.class);
+        Method clearMutex=h.method(BuildInfo.STYLE_MUTEX_OWNER,BuildInfo.STYLE_MUTEX_METHOD,int.class),clearStyle=h.method(BuildInfo.STYLE_CLEAR_OWNER,BuildInfo.STYLE_CLEAR_METHOD);
+        Method config=h.method("R6.D","a"),apply=h.method(BuildInfo.STYLE_APPLY_OWNER,BuildInfo.STYLE_APPLY_METHOD,String.class);
         Method hide=h.method("p5.u$a","a");
         Method touch=h.method("miuix.visual.check.VisualCheckBox","onTouchEvent",MotionEvent.class),perform=h.method("miuix.visual.check.VisualCheckBox","performClick");
         return new HookPlan(){
@@ -44,10 +44,13 @@ public final class PhotoStyleSwitchHooks {
                     XposedHelpers.callMethod(row,"c0",TITLES[selected]);dialog.dismiss();
                 }).setNegativeButton("取消",null).show();
             }
+            int popupGroup;
             void close(View item)throws ReflectiveOperationException {
                 if(choice()!=1||!item.isEnabled())return;
+                if(popupGroup==0)popupGroup=item.getResources().getIdentifier("top_choice_popup_group","id",item.getContext().getPackageName());
+                if(popupGroup==0)return;
                 ViewParent parent=item.getParent();
-                while(parent instanceof View&&((View)parent).getId()!=POPUP_GROUP)parent=parent.getParent();
+                while(parent instanceof View&&((View)parent).getId()!=popupGroup)parent=parent.getParent();
                 if(!(parent instanceof View)||!((View)parent).isShown())return;
                 hide.invoke(null);
             }

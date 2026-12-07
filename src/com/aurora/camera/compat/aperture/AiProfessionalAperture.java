@@ -1,5 +1,7 @@
 package com.aurora.camera.compat.aperture;
 
+import com.aurora.camera.compat.BuildInfo;
+
 import com.aurora.camera.diagnostics.HookDiagnostics;
 
 import com.aurora.camera.compat.Host;
@@ -20,6 +22,8 @@ final class AiProfessionalAperture {
     private final Method running, runningMode, runningRear, repository, getComponent;
     private final Method parse, tagValue, consume, append, manager, resolveManager, addInterceptor, panelProvider, render;
     private final Constructor<?> asdConstructor;
+    private final Field selectedRow;
+    private final Method closeSlider;
     private final Field mode, initMode, profile, table, adjustable, supported, runningIndex;
     private final Field target, managerMode, managerComponent, interceptors, panelMode, selectors, selectorComponent;
 
@@ -39,34 +43,36 @@ final class AiProfessionalAperture {
     }
 
     AiProfessionalAperture(Host h) throws ReflectiveOperationException {
-        aperture=h.type("v2.k");professional=h.type("r2.o0");asd=h.type("s6.p");panel=h.type("Q4.D");
-        initialize=h.method("v2.k","N",h.type("com.android.camera.data.data.C"));
+        aperture=h.type("v2.k");professional=h.type("r2.o0");asd=h.type(BuildInfo.AP_ASD);panel=h.type(BuildInfo.AP_PANEL_CHANGE_OWNER);
+        initialize=h.method("v2.k","N",h.type(BuildInfo.AP_INIT_ARGUMENT));
         tableLoad=h.method("v2.k","D",h.type("l9.g"));available=h.method("l9.h","e",h.type("l9.g"));
         validate=h.method("v2.k","checkValueValid",int.class,String.class);
         discrete=h.method("v2.k","I");items=h.method("v2.k","getItems");
         automatic=h.method("v2.k","b");effectiveValue=h.method("v2.k","A",int.class);
         mode=h.field("com.android.camera.data.data.c","mCurrentMode");
-        initMode=h.field("com.android.camera.data.data.C","a");
-        profile=h.field("v2.k","c0");table=h.field("v2.k","c");
-        adjustable=h.field("v2.k","d0");supported=h.field("v2.k","W");
-        running=h.method("g2.a","g");runningMode=h.method("u2.Y","D",int.class);
-        runningRear=h.method("u2.Y","L");runningIndex=h.field("u2.Y","u");
+        initMode=h.field(BuildInfo.AP_INIT_ARGUMENT,"a");
+        profile=h.field("v2.k",BuildInfo.AP_PROFILE);table=h.field("v2.k","c");
+        adjustable=h.field("v2.k",BuildInfo.AP_ADJUSTABLE);supported=h.field("v2.k",BuildInfo.AP_SUPPORTED);
+        running=h.method("g2.a","g");runningMode=h.method(BuildInfo.VIDEO_WM_FRONT_OWNER,"D",int.class);
+        runningRear=h.method(BuildInfo.VIDEO_WM_FRONT_OWNER,"L");runningIndex=h.field(BuildInfo.VIDEO_WM_FRONT_OWNER,"u");
         repository=h.method("g2.a","j");getComponent=h.method("Xh.b","x",Class.class);
-        asdConstructor=asd.getDeclaredConstructor(h.type("U1.e"));asdConstructor.setAccessible(true);
-        target=h.field("s6.p","e");managerMode=h.field("U1.b","b");
-        managerComponent=h.field("U1.b","e");resolveManager=h.method("U1.b","d0");
-        parse=h.method("s6.p","tagValueAutomaticParsed");
+        asdConstructor=asd.getDeclaredConstructor(h.type(BuildInfo.AP_ASD_MANAGER));asdConstructor.setAccessible(true);
+        target=h.field(BuildInfo.AP_ASD,"e");managerMode=h.field(BuildInfo.AP_MANAGER_UPDATE_OWNER,"b");
+        managerComponent=h.field(BuildInfo.AP_MANAGER_UPDATE_OWNER,"e");resolveManager=h.method(BuildInfo.AP_MANAGER_UPDATE_OWNER,BuildInfo.AP_RESOLVE_MANAGER_METHOD);
+        parse=h.method(BuildInfo.AP_ASD,"tagValueAutomaticParsed");
         tagValue=h.method("com.android.camera.module.interceptor.base.i","getTagValue",int.class,Object.class);
-        consume=h.method("s6.p","consumeResultOnMainThreadIfDataChanged");
+        consume=h.method(BuildInfo.AP_ASD,"consumeResultOnMainThreadIfDataChanged");
         append=h.method("com.android.camera.features.mode.ai.AiModule","appendModuleExternalASD",
                 h.type("com.android.camera.module.interceptor.base.a"));
         manager=h.method("com.android.camera.module.Camera2Module","getApertureManager");
         interceptors=h.field("com.android.camera.module.interceptor.base.a","a");
         addInterceptor=h.method("com.android.camera.module.interceptor.base.a","a",
                 h.type("com.android.camera.module.interceptor.base.i"));
-        panelProvider=h.method("R6.B0","a");panelMode=h.field("com.android.camera.fragment.h","mCurrentMode");
-        selectors=h.field("Q4.D","t");selectorComponent=h.field("Q4.x0","b");
-        render=h.method("Q4.D","Ss",int.class);
+        panelProvider=h.method("R6.B0","a");panelMode=h.field(BuildInfo.DIRECTOR_FRAGMENT,"mCurrentMode");
+        selectors=h.field(BuildInfo.AP_PANEL_CHANGE_OWNER,"t");selectorComponent=h.field(BuildInfo.AP_SELECTOR,"b");
+        selectedRow=BuildInfo.LEGACY_CAMERA?null:h.field(panel,"J");
+        closeSlider=BuildInfo.LEGACY_CAMERA?null:h.method(panel,"ur");
+        render=h.method(BuildInfo.AP_PANEL_CHANGE_OWNER,BuildInfo.AP_REFRESH_ROWS_METHOD,int.class);
     }
 
     void install() {
@@ -179,6 +185,23 @@ final class AiProfessionalAperture {
                 }
             }
         });
+    }
+
+    void refreshLens(Object component,boolean fixed) throws ReflectiveOperationException {
+        State state=state(component);
+        synchronized(state){state.preview=null;}
+        Object view=((Optional<?>)panelProvider.invoke(null)).orElse(null);
+        if (!panel.isInstance(view) || panelMode.getInt(view)!=168) return;
+        List<?> rows=(List<?>)selectors.get(view);
+        if(rows==null)return;
+        for(int i=0;i<rows.size();i++)if(selectorComponent.get(rows.get(i))==component){
+            if(fixed && selectedRow.getInt(view)==i){
+                selectedRow.setInt(view,-1);
+                closeSlider.invoke(view);
+            }
+            render.invoke(view,i);
+            return;
+        }
     }
 
     private boolean ai(Object component) throws IllegalAccessException {

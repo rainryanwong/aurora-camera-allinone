@@ -1,5 +1,7 @@
 package com.aurora.camera.features.watermark;
 
+import com.aurora.camera.compat.BuildInfo;
+
 import com.aurora.camera.diagnostics.ObservedHook;
 
 import com.aurora.camera.diagnostics.HookDiagnostics;
@@ -33,7 +35,7 @@ final class RenderingHooks {
     private static final Map<Object,ReentrantLock> rendererLocks=Collections.synchronizedMap(new WeakHashMap<>());
     private static ReentrantLock rendererLock(Object owner){synchronized(rendererLocks){ReentrantLock lock=rendererLocks.get(owner);if(lock==null){lock=new ReentrantLock();rendererLocks.put(owner,lock);}return lock;}}
     private static Context context(ClassLoader loader) throws Exception {
-        return (Context)Class.forName("ud.A",false,loader).getDeclaredField("b").get(null);
+        return (Context)Class.forName("com.xiaomi.camera.basic.Global",false,loader).getDeclaredMethod("getContext").invoke(null);
     }
     private static String selected(ClassLoader loader) throws Exception {
         Context c=context(loader);
@@ -59,7 +61,7 @@ final class RenderingHooks {
             if(product.getReturnType()!=brand || series.getType()!=String.class || suffix.getType()!=String.class)
                 throw new NoSuchMethodException("product contract");
             Class<?> model=Class.forName("vs.m",false,loader);
-            Method text=model.getDeclaredMethod("p",String.class,String.class,boolean.class,boolean.class);
+            Method text=model.getDeclaredMethod(BuildInfo.WM_TEXT_METHOD,String.class,String.class,boolean.class,boolean.class);
             Field content=field(model,"p");
             Method asset=Class.forName("xs.a",false,loader).getDeclaredMethod("a",Context.class,String.class);
             if(asset.getReturnType()!=Bitmap.class || text.getReturnType()!=void.class || content.getType()!=String.class)
@@ -68,16 +70,16 @@ final class RenderingHooks {
             Field rendererModel=field(renderer,"c");
             if(rendererModel.getType()!=String.class)throw new NoSuchFieldException("renderer model contract");
             Method e=renderer.getDeclaredMethod("e",Context.class,Class.forName("vs.g",false,loader),Bitmap.class,
-                Class.forName("qs.b",false,loader),Class.forName("ss.e",false,loader),String.class,float.class,
-                String.class,boolean.class,android.graphics.PorterDuff.Mode.class,Class.forName("Gg.Z",false,loader));
+                Class.forName("qs.b",false,loader),Class.forName(BuildInfo.WM_RENDER_LAYOUT,false,loader),String.class,float.class,
+                String.class,boolean.class,android.graphics.PorterDuff.Mode.class,Class.forName(BuildInfo.WM_RENDER_CONFIG,false,loader));
             Method f=renderer.getDeclaredMethod("f",Context.class,Bitmap.class,Class.forName("qs.b",false,loader),
-                Class.forName("ss.e",false,loader),Class.forName("ws.a",false,loader),String.class,float.class,
+                Class.forName(BuildInfo.WM_RENDER_LAYOUT,false,loader),Class.forName("ws.a",false,loader),String.class,float.class,
                 Class.forName("yu.e",false,loader),String.class,boolean.class,android.graphics.PorterDuff.Mode.class,
-                Class.forName("Gg.Z",false,loader),int.class);
+                Class.forName(BuildInfo.WM_RENDER_CONFIG,false,loader),int.class);
             final Method compose=Class.forName("com.aurora.camera.features.watermark.OnlineLeicaRenderer")
                 .getMethod("compose",Context.class,Bitmap.class,String.class,String.class);
             final Class<?> viewNode=Class.forName("vs.a",false,loader);
-            final Method nodeId=viewNode.getDeclaredMethod("i");
+            final Method nodeId=viewNode.getDeclaredMethod(BuildInfo.WM_NODE_METHOD);
             if(nodeId.getReturnType()!=String.class)throw new NoSuchMethodException("Camera node identity contract");
             HookDiagnostics.hookMethod(product,new ObservedHook() {
                 protected void runAfter(MethodHookParam p) {

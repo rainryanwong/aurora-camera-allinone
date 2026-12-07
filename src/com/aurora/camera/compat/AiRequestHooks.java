@@ -15,18 +15,18 @@ public final class AiRequestHooks {
     public static HookPlan resolve(Host host) throws ReflectiveOperationException {
         final Class<?> modelType = host.type("rn.a");
         final Class<?> debugType = host.type("un.d");
-        final Class<?> payloadType = host.type("s6.l");
+        final Class<?> payloadType = host.field(BuildInfo.AI_ASD_OWNER, "a").getType();
         final Constructor<?> constructor = modelType.getDeclaredConstructor();
         constructor.setAccessible(true);
         final Constructor<?> snapshot = host.type("wn.c").getDeclaredConstructor(
-                String.class, byte[].class, String.class, host.type("A9.o"));
+                String.class, byte[].class, String.class, modelType.getSuperclass());
         snapshot.setAccessible(true);
         final Field staticTag = host.field(modelType, "o");
         final Field modelTag = host.field(modelType, "l");
         final Field motion = host.field(modelType, "g");
-        final Field model = host.field("s6.m", "b");
+        final Field model = host.field(BuildInfo.AI_ASD_OWNER, "b");
         final Field payloadModel = host.field(payloadType, "a");
-        final Method parse = host.method("s6.m", "parseComplexValueManually", CaptureResult.class);
+        final Method parse = host.method(BuildInfo.AI_ASD_OWNER, BuildInfo.AI_ASD_METHOD, CaptureResult.class);
         final Method consume = host.type("com.android.camera.features.mode.ai.AiModule").getMethod(
                 "onAsdChanged", host.type("com.android.camera.module.interceptor.base.d"));
         consume.setAccessible(true);
@@ -91,7 +91,7 @@ public final class AiRequestHooks {
         }
         synchronized void tag(Object request) throws IllegalAccessException {
             if (profile == null) {
-                // The original <clinit> already evaluated the immutable _beta suffix.
+                // Preserve the OEM suffix when present in this version.
                 String original = (String) staticTag.get(null);
                 profile = "madrid" + (original.endsWith("_beta") ? "_beta" : "");
             }

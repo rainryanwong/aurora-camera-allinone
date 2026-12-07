@@ -25,8 +25,8 @@ public final class SoftLight245Hooks {
         final NativePreferences240 preferences=new NativePreferences240(h);
         final Method global=h.method("com.xiaomi.camera.basic.Global","getContext");
         final Method settings=h.method("com.android.camera.fragment.settings.CameraAdvancePreferenceFragment","registerPreferenceListener");
-        final Method[] updates={h.method("p5.q","initView",View.class),h.method("p5.q","provideAnimateElement",int.class,List.class,int.class),h.method("p5.q","notifyAfterFrameAvailable",int.class),h.method("p5.q","notifyThemeChanged",int.class,int.class),h.method("p5.q","updateView",View.class,Bundle.class),h.method("p5.q","onStart")};
-        final Method destroy=h.method("p5.q","onDestroyView"),stop=h.method("p5.q","onStop");
+        final Method[] updates={h.method(BuildInfo.SOFT_ROW_OWNER,"initView",View.class),h.method(BuildInfo.SOFT_ROW_OWNER,"provideAnimateElement",int.class,List.class,int.class),h.method(BuildInfo.SOFT_ROW_OWNER,"notifyAfterFrameAvailable",int.class),h.method(BuildInfo.SOFT_ROW_OWNER,"notifyThemeChanged",int.class,int.class),h.method(BuildInfo.SOFT_ROW_OWNER,"updateView",View.class,Bundle.class),h.method(BuildInfo.SOFT_ROW_OWNER,"onStart")};
+        final Method destroy=h.method(BuildInfo.SOFT_ROW_OWNER,"onDestroyView"),stop=h.method(BuildInfo.SOFT_ROW_OWNER,"onStop");
         final Class<?> change=h.type("androidx.preference.Preference$c");h.method(change,"onPreferenceChange",h.type("androidx.preference.Preference"),Object.class);
         return new HookPlan(){
             final ThreadLocal<Boolean> capture=new ThreadLocal<>();
@@ -35,7 +35,7 @@ public final class SoftLight245Hooks {
             SharedPreferences prefs(){return((Context)SoftLightRuntime245.invoke(global,null)).getSharedPreferences(STORE,0);}
             Boolean authorVisible;
             boolean authorVisible(){
-                if(authorVisible==null)authorVisible=AuthorOptions273.enabled((Context)SoftLightRuntime245.invoke(global,null),"aurora_author_soft_light");
+                if(authorVisible==null)authorVisible=!BuildInfo.LEGACY_CAMERA || AuthorOptions273.enabled((Context)SoftLightRuntime245.invoke(global,null),"aurora_author_soft_light");
                 return authorVisible;
             }
             void enabled(){

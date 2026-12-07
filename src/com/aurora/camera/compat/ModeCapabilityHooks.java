@@ -15,7 +15,7 @@ public final class ModeCapabilityHooks {
                 "com.android.camera.features.mode.night.photo.NightModuleEntry", "support");
         final Method nightEv = host.method(
                 "com.android.camera.features.mode.night.photo.NightModule", "supportEvOverlap");
-        final Method evModes = host.method("r2.F0", "x", int.class);
+        final Method evModes = host.method(BuildInfo.IMAGE_EV_MODES_OWNER, BuildInfo.IMAGE_EV_MODES_METHOD, int.class);
         final Method hiPixel = host.method("r2.e0", "isSupportMode", int.class);
         final Method ai = host.method("com.android.camera.features.mode.ai.AiModuleEntry", "support");
         final Method protection = host.method("com.camera.LSsdQFvLalapDwvA", "mJtBkWqRzXnVcLpY");
@@ -26,8 +26,8 @@ public final class ModeCapabilityHooks {
         final Method audioMode = host.method("Pe.b", "y0");
         final Field profile = host.field("Pe.b", "e");
         final Class<?> profileType = profile.getType();
-        final Method b3 = host.method(profileType, "B3");
-        final Method n2 = host.method(profileType, "n2");
+        final Method b3 = host.method(profileType, BuildInfo.IMAGE_AUDIO_EXCLUSION_METHOD);
+        final Method n2 = host.method(profileType, BuildInfo.IMAGE_AUDIO_PROFILE_METHOD);
         for (Method method : new Method[] {night, nightEv, evModes, hiPixel, ai,
                 aiSupported, audio, audioMode, b3, n2}) {
             if (method.getReturnType() != boolean.class)
