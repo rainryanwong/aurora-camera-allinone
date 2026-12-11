@@ -36,8 +36,9 @@ final class MicrofilmMultiCamera implements HookPlan {
     private final Method savedRecordType, setRecordType;
     private final Method resumeCameraPreview;
     private final Field cameraId, previewRequest, selectedSlot;
-    private final Object periscopeSlot, tenTimesSlot;
-    private volatile int periscopeId = -1;
+    private final Object wideSlot, shortTeleSlot, periscopeSlot, tenTimesSlot;
+    private final Field recordType;
+    private volatile int mainId = -1, shortTeleId = -1, periscopeId = -1;
     private final String modulePath;
     private Resources iconResources;
     private int reselectIcon;
@@ -82,6 +83,9 @@ final class MicrofilmMultiCamera implements HookPlan {
         configurations = h.field("f3.e", "a");
         Class<?> layout = h.type("e3.H");
         slot = h.method("f3.e", "d", int.class);
+        recordType = h.field("v2.E", "b");
+        wideSlot = slot.invoke(null, 1);
+        shortTeleSlot = slot.invoke(null, 2);
         periscopeSlot = slot.invoke(null, 3);
         tenTimesSlot = slot.invoke(null, 4);
         selectedSlot = h.field("f3.i", "a");
@@ -158,14 +162,27 @@ final class MicrofilmMultiCamera implements HookPlan {
     public void install() {
         HookDiagnostics.hookMethod(resumeCameraPreview, new StrictHook() {
             protected void before(MethodHookParam p) throws Throwable {
-                if (!active || cameraId.getInt(p.thisObject) != periscopeId) return;
+                if (!active) return;
+                int id = cameraId.getInt(p.thisObject);
+                if (id != mainId && id != shortTeleId && id != periscopeId) return;
                 Object state = data.invoke(null);
                 if (grid.getBoolean(state)) return;
                 CaptureRequest.Builder builder = (CaptureRequest.Builder) previewRequest.get(p.thisObject);
                 if (builder == null) return;
                 Object selected = selection.get(state);
                 synchronized (selected) {
-                    for (Object row : (List<?>) rows.get(selected)) {
+                    List<?> selectedRows = (List<?>) rows.get(selected);
+                    if (recordType.getInt(state) == 1 && selectedRows.size() == 2) {
+                        int first = stabilizedLens(selectedRows.get(0));
+                        int second = stabilizedLens(selectedRows.get(1));
+                        if (first >= 0 && second >= 0 && first != second && (id == first || id == second)) {
+                            // The stock 2230 request builder treats EIS and OIS as mutually exclusive.
+                            builder.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
+                            builder.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON);
+                        }
+                    }
+                    if (id != periscopeId) return;
+                    for (Object row : selectedRows) {
                         Object lens = selectedSlot.get(row);
                         if (lens == periscopeSlot || lens == tenTimesSlot) {
                             // Both recorders consume this same periscope stream.
@@ -401,6 +418,14 @@ final class MicrofilmMultiCamera implements HookPlan {
         });
     }
 
+    private int stabilizedLens(Object row) throws IllegalAccessException {
+        Object lens = selectedSlot.get(row);
+        if (lens == wideSlot) return mainId;
+        if (lens == shortTeleSlot) return physicalLenses ? shortTeleId : mainId;
+        if (lens == periscopeSlot || lens == tenTimesSlot) return periscopeId;
+        return -1;
+    }
+
     private void startSession() throws ReflectiveOperationException {
         physicalLenses = options.enabled(LAB_OPTION);
         views = auroraViews();
@@ -435,6 +460,8 @@ final class MicrofilmMultiCamera implements HookPlan {
         Object provider = cameras.invoke(null);
         int uw = (Integer) ultraWide.invoke(provider), main = (Integer) wide.invoke(provider);
         int tele = (Integer) longTele.invoke(provider), selfie = (Integer) front.invoke(provider);
+        mainId = main;
+        shortTeleId = physicalLenses ? (Integer) shortTele.invoke(provider) : -1;
         periscopeId = tele;
         Object result = sourceManager.newInstance();
         List<Object> list = (List<Object>) configurations.get(result);
@@ -442,8 +469,7 @@ final class MicrofilmMultiCamera implements HookPlan {
         addView(list, uw, 0.5f, 0.5f, "0.5X");
         addView(list, main, 1f, 1f, "1X");
         if (physicalLenses) {
-            int tele75 = (Integer) shortTele.invoke(provider);
-            addView(list, tele75, 3.2f, 3.2f, "3.2X");
+            addView(list, shortTeleId, 3.2f, 3.2f, "3.2X");
         } else {
             addView(list, main, 2f, 1f, "2X");
         }
