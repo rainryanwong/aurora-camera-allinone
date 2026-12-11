@@ -8,6 +8,7 @@ import com.aurora.camera.compat.editor.EditorFeatureDevices293;
 import com.aurora.camera.compat.editor.EditorLegendaryGallery;
 import com.aurora.camera.compat.editor.EditorLeicaFilters292;
 import com.aurora.camera.compat.editor.EditorNativeCloud291;
+import com.aurora.camera.compat.editor.EditorPortraitColor;
 import com.aurora.camera.compat.editor.abi250.EditorAbi250;
 import com.aurora.camera.diagnostics.HookDiagnostics;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
@@ -78,7 +79,11 @@ public final class Editor245Entry {
                 watermarks.install();
             });
             HookDiagnostics.tryInstall("EditorLeicaFilters292", () -> new EditorLeicaFilters292(editor).install());
-            HookDiagnostics.tryInstall("EditorMore246Hooks", () -> new EditorMore246Hooks(editor).install());
+            EditorPortraitColor[] portraitColor = new EditorPortraitColor[1];
+            if (symbols.usesNativeCloudFilter()) {
+                HookDiagnostics.tryInstall("EditorPortraitColor", () -> portraitColor[0] = new EditorPortraitColor(editor));
+            }
+            HookDiagnostics.tryInstall("EditorMore246Hooks", () -> new EditorMore246Hooks(editor, portraitColor[0]).install());
             state = State.INSTALLED;
         } catch (IOException
                 | RuntimeException | LinkageError failure) {

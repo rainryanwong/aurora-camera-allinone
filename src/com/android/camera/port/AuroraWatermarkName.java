@@ -195,6 +195,19 @@ public final class AuroraWatermarkName {
         return result;
     }
 
+    public static List<String> presetValues(Context context) throws Exception {
+        List<String> values = new ArrayList<>(java.util.Arrays.asList(FIXED));
+        for (String value : custom(context)) if (!values.contains(value)) values.add(value);
+        return values;
+    }
+
+    public static String presetLabel(String value) {
+        return "leitzphone powered by xiaomi".equals(value) ? "Leitz Phone" : value;
+    }
+
+    public static final android.net.Uri PRESETS_URI = android.net.Uri.parse(
+            "content://com.android.camera.settings.CameraSettingsSearchProvider/aurora_watermark_model_presets");
+
     private static String clean(String value) {
         // Phoenix separates the Xiaomi logo from the editable model text.
         String result = value.trim().replaceAll("\\s+", " ");
@@ -286,12 +299,10 @@ public final class AuroraWatermarkName {
             row(fragment, actions, "aurora_name_manage", "管理预设", false, false);
             Object presets = call(fragment, "addCategory", new Class<?>[]{String.class, int.class}, "aurora_name_presets", -1);
             call(screen, "j0", new Class<?>[]{base}, presets);
-            List<String> values = new ArrayList<>();
-            for (String value : FIXED) values.add(value);
-            for (String value : custom(c)) if (!values.contains(value)) values.add(value);
+            List<String> values = presetValues(c);
             Map<String,WeakReference<Object>> rows=new LinkedHashMap<>();
             for (String value : values) rows.put(value,new WeakReference<>(row(fragment, presets, "aurora_name_value:" + value,
-                value.isEmpty() ? "本机" : value.equals("leitzphone powered by xiaomi") ? "Leitz Phone" : value,
+                value.isEmpty() ? "本机" : presetLabel(value),
                 true, value.equals(selected(c)))));
             ROWS.put(fragment,rows);
         } catch (Exception e) { Log.e(TAG, "Preset page construction failed", e); }

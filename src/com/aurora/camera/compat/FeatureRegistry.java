@@ -35,6 +35,7 @@ public final class FeatureRegistry {
             add(plans, "RetiredLaboratoryOptions", "实验室选项迁移", () -> RetiredLaboratoryOptions.resolve(host));
             add(plans, "MotionCaptureRetainHooks", "运动抓拍状态保留", () -> MotionCaptureRetainHooks.resolve(host));
             add(plans, "ViewfinderDebugHooks", "取景调试选项", () -> ViewfinderDebugHooks.resolve(host));
+            add(plans, "MicrofilmMultiCamera", "微电影多摄同开", () -> new MicrofilmMultiCamera(host));
             add(plans, "VlogSessionHooks", "Vlog 会话与防抖", () -> VlogSessionHooks.resolve(host));
             add(plans, "VideoLutQuality229Hooks", "滤镜视频规格", () -> VideoLutQuality229Hooks.resolve(host));
             add(plans, "CameraLutShare246Hooks", "相机与相册 LUT 共享", () -> CameraLutShare246Hooks.resolve(host));

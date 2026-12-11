@@ -21,7 +21,7 @@ public final class EditorWatermark266 {
     private final boolean nativeCloud;
     private final Field device, position, series, separator, number, version;
     private final Method image, load, product, compose, nodeId, compositionPaint, configureModel, renderTree;
-    private final java.util.Map<Object,String> modelNames=java.util.Collections.synchronizedMap(new java.util.WeakHashMap<Object,String>());
+    private final java.util.Map<Object,Object[]> modelInputs=java.util.Collections.synchronizedMap(new java.util.WeakHashMap<Object,Object[]>());
     private final ThreadLocal<String> originalName=new ThreadLocal<>();
     private final ThreadLocal<Artwork> artwork = new ThreadLocal<>();
     private static final String PREVIOUS="aurora.editor266.artwork";
@@ -77,17 +77,34 @@ public final class EditorWatermark266 {
     public void install(java.util.function.BooleanSupplier sampleCover) {
         HookDiagnostics.hookMethod(configureModel,new StrictHook() {
             @Override protected void after(MethodHookParam p) {
-                if(!p.hasThrowable())modelNames.put(p.thisObject,(String)p.args[1]);
+                if(!p.hasThrowable())modelInputs.put(p.thisObject,p.args.clone());
             }
         });
         HookDiagnostics.hookMethod(renderTree,new StrictHook() {
-            @Override protected void before(MethodHookParam p) {
-                p.setObjectExtra(PREVIOUS+".name",originalName.get());
-                originalName.set(modelNames.get(p.args[5]));
+            @Override protected void before(MethodHookParam p) throws Throwable {
+                p.setObjectExtra(PREVIOUS+".name", originalName.get());
+                Object tree = p.args[5];
+                Object[] original = modelInputs.get(tree);
+                originalName.set(original == null ? null : (String) original[1]);
+                if (sampleCover.getAsBoolean() || original == null) return;
+                String selected = Editor245State.read((Context) p.args[1]);
+                if (selected.isEmpty() || special(model(selected))) return;
+                // Apply the native model template before measuring the tree. The template
+                // owns its leading space, upper-case rules, and separate suffix node.
+                Object[] edited = original.clone();
+                edited[1] = selected;
+                p.setObjectExtra(PREVIOUS+".inputs", original);
+                de.robv.android.xposed.XposedBridge.invokeOriginalMethod(configureModel, tree, edited);
             }
-            @Override protected void after(MethodHookParam p) {
-                String previous=(String)p.getObjectExtra(PREVIOUS+".name");
-                if(previous==null)originalName.remove();else originalName.set(previous);
+            @Override protected void after(MethodHookParam p) throws Throwable {
+                try {
+                    Object[] original = (Object[]) p.getObjectExtra(PREVIOUS+".inputs");
+                    if (original != null)
+                        de.robv.android.xposed.XposedBridge.invokeOriginalMethod(configureModel, p.args[5], original);
+                } finally {
+                    String previous=(String)p.getObjectExtra(PREVIOUS+".name");
+                    if(previous==null)originalName.remove();else originalName.set(previous);
+                }
             }
         });
         HookDiagnostics.hookMethod(product,new StrictHook() {
@@ -96,7 +113,10 @@ public final class EditorWatermark266 {
                 String name=model((String)p.args[nativeCloud?0:1]);
                 if(!titanium(name))return;
                 Object parsed=p.getResult();
-                series.set(parsed,name.substring(0,name.length()-3).trim());
+                String base=name.substring(0,name.length()-3).trim();
+                // 2.11 has no separate separator field. Its templates place the badge
+                // immediately after the series, both for boxed and inline Ti.
+                series.set(parsed,nativeCloud ? base+" " : base);
                 if(!nativeCloud){separator.set(parsed," ");number.set(parsed,"");}
                 version.set(parsed,"Ti");
             }
@@ -108,7 +128,15 @@ public final class EditorWatermark266 {
                 Context context=(Context)p.args[0];
                 String selected=Editor245State.read(context);
                 String name=selected.isEmpty()?deviceName(p.thisObject):model(selected);
-                if(!special(name))return;
+                if (!special(name)) {
+                    // The editor selects complete LEITZ and Leica wordmarks using the renderer's
+                    // device name. A plain model must render the template's normal Xiaomi logo.
+                    if (!selected.isEmpty() && special(model((String) device.get(p.thisObject)))) {
+                        p.setObjectExtra(PREVIOUS+".device", device.get(p.thisObject));
+                        device.set(p.thisObject, name);
+                    }
+                    return;
+                }
                 artwork.set(new Artwork(context,name,"in".equals(position.get(p.thisObject))));
                 // Use the normal logo loader, then supply the full artwork before OEM sizing.
                 p.setObjectExtra(PREVIOUS+".device",device.get(p.thisObject));

@@ -4,7 +4,16 @@ import com.aurora.camera.diagnostics.HookDiagnostics;
 
 import android.content.Context;
 import android.content.DialogInterface;
+import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.ArrayAdapter;
+import android.widget.ListView;
+import com.android.camera.port.AuroraWatermarkName;
+import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
 import android.text.TextPaint;
@@ -36,9 +45,11 @@ public final class Editor245Hooks {
     private static final String SETTING = "com.miui.mediaeditor.photo.watermark.widgets.watermarksetting.WmSettingFragment";
     private static final String KEY = "aurora_editor245_model";
     private static final String PREVIOUS = "aurora.editor245.previous";
+    private final ExecutorService models = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
     private final Host host;
     private final boolean nativeCloud;
-    private final Method catalog, capability, eligibility, render, text, paint, populate, click, initializeAssets, initializeManager;
+    private final Method catalog, capability, eligibility, render, text, paint, populate, initializeAssets, initializeManager;
     private final EditorWatermarkNames watermarkNames;
     private final EditorNativeCloud291 nativeEnvironment;
     private final ThreadLocal<Editor245Assets.Guard> assetOwner = new ThreadLocal<>();
@@ -96,7 +107,6 @@ public final class Editor245Hooks {
         paint = h.method("on.b$a", "d", Context.class, h.type("jn.a"), h.type("ln.a$a"), String.class);
         Class<?> settings = h.type(SETTING), pref = h.type("androidx.preference.Preference");
         populate = h.method(settings, "A0");
-        click = h.method(settings, "onPreferenceClick", pref);
         requireContext = settings.getMethod("requireContext");
         findPreference = nativeCloud ? h.method("androidx.preference.PreferenceFragmentCompat", "findPreference", String.class)
                 : settings.getMethod("findPreference", CharSequence.class);
@@ -223,15 +233,8 @@ public final class Editor245Hooks {
                 if (!modelNode.isInstance(node) || !Editor245Policy.modelId((String) nodeId.invoke(node))) return;
                 String selected = Editor245State.read((Context) p.args[0]);
                 String name = EditorWatermark266.model(selected.isEmpty() ? specialWatermark.deviceName(p.thisObject) : selected);
-                String id = (String) nodeId.invoke(node);
                 if (EditorWatermark266.special(name)) modelScope.set(new ModelScope(node, ""));
-                else if (!selected.isEmpty()) {
-                    boolean suffix = "model_versionName".equalsIgnoreCase(id);
-                    String value = EditorWatermark266.titanium(name)
-                            ? (suffix ? "Ti" : name.substring(0, name.length() - 3).trim())
-                            : (suffix ? "" : selected);
-                    modelScope.set(new ModelScope(node, value));
-                }
+                else if (!selected.isEmpty()) modelScope.set(new ModelScope(node, (String) text.invoke(node)));
             }
             @Override protected void after(MethodHookParam p) {
                 ModelScope previous = (ModelScope) p.getObjectExtra(PREVIOUS);
@@ -264,14 +267,6 @@ public final class Editor245Hooks {
                 if (!p.hasThrowable()) row(p.thisObject);
             }
         });
-        HookDiagnostics.hookMethod(click, new StrictHook() {
-            @Override protected void before(MethodHookParam p) throws Throwable {
-                Object selected = findPreference.invoke(p.thisObject, KEY);
-                if (selected == null || selected != p.args[0]) return;
-                showEditor(p.thisObject, selected);
-                p.setResult(true);
-            }
-        });
     }
 
     private void row(Object fragment) throws Throwable {
@@ -279,6 +274,7 @@ public final class Editor245Hooks {
         Object value = findPreference.invoke(fragment, KEY);
         if (value == null) {
             value = preferenceConstructor.newInstance(context, null);
+            bindModelClick(value, fragment);
             setKey.invoke(value, KEY);
             setTitle.invoke(value, "水印机型");
             if (nativeCloud) persistent.setBoolean(value, false); else setPersistent.invoke(value, false);
@@ -288,10 +284,103 @@ public final class Editor245Hooks {
             }
         }
         String selected = Editor245State.read(context);
-        setSummary.invoke(value, selected.isEmpty() ? "照片原机型（默认）" : selected);
+        setSummary.invoke(value, presetSummary(selected));
     }
 
-    private void showEditor(Object fragment, Object preference) throws Throwable {
+    private void bindModelClick(Object preference, Object fragment) throws ReflectiveOperationException {
+        // The stock fragment wires only its own XML rows. Use the same one-argument click
+        // listener field; its other preference listener accepts an additional change value.
+        Class<?> pref = preferenceConstructor.getDeclaringClass();
+        for (Field field : pref.getDeclaredFields()) {
+            Class<?> listener = field.getType();
+            if (!listener.isInterface() || listener.getDeclaringClass() != pref) continue;
+            for (Method method : listener.getDeclaredMethods()) {
+                if (method.getReturnType() != boolean.class
+                        || !java.util.Arrays.equals(method.getParameterTypes(), new Class<?>[]{pref})) continue;
+                field.setAccessible(true);
+                field.set(preference, java.lang.reflect.Proxy.newProxyInstance(listener.getClassLoader(),
+                        new Class<?>[]{listener}, (proxy, invoked, args) -> {
+                            if (invoked.getDeclaringClass() == Object.class)
+                                return Options229.objectMethod(proxy, invoked.getName(), args);
+                            choosePreset(fragment, preference);
+                            return true;
+                        }));
+                return;
+            }
+        }
+        throw new NoSuchFieldException("Watermark preference click listener");
+    }
+
+    private static String presetSummary(String value) {
+        return value.isEmpty() ? "照片原机型（默认）" : AuroraWatermarkName.presetLabel(value);
+    }
+
+    private void choosePreset(Object fragment, Object preference) throws Throwable {
+        Context context = (Context) requireContext.invoke(fragment);
+        android.app.Activity activity = (android.app.Activity) fragment.getClass().getMethod("requireActivity").invoke(fragment);
+        models.execute(() -> {
+            List<String> values = new ArrayList<>();
+            try (Cursor cursor = context.getContentResolver().query(AuroraWatermarkName.PRESETS_URI, null, null, null, null)) {
+                if (cursor == null) throw new IllegalStateException("Camera preset list unavailable");
+                int value = cursor.getColumnIndexOrThrow("value");
+                while (cursor.moveToNext()) values.add(cursor.getString(value));
+                if (values.isEmpty() || !values.get(0).isEmpty()) throw new IllegalStateException("Missing camera default preset");
+            } catch (RuntimeException failure) {
+                Log.e(TAG, "Cannot read camera watermark model presets", failure);
+                values.clear();
+            }
+            main.post(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                try {
+                    if (!Boolean.TRUE.equals(fragment.getClass().getMethod("isResumed").invoke(fragment))) return;
+                    if (values.isEmpty()) {
+                        Toast.makeText(context,"读取相机预设失败，可手动输入机型",Toast.LENGTH_SHORT).show();
+                        showEditor(fragment,preference);
+                    } else showPresets(context,fragment,preference,values);
+                } catch (Exception failure) {
+                    Log.e(TAG,"Cannot open watermark model picker",failure);
+                    Toast.makeText(context,"无法打开机型列表",Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private void showPresets(Context context,Object fragment,Object preference,List<String> values) throws Exception {
+        List<String> labels = new ArrayList<>();
+        for (String value : values) labels.add(presetSummary(value));
+        labels.add("手动输入…");
+        ListView list = new ListView(context);
+        list.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
+        list.setAdapter(new ArrayAdapter<>(context,android.R.layout.simple_list_item_single_choice,labels));
+        String current = Editor245State.read(context);
+        int checked = values.indexOf(current);
+        if (current.equals(android.os.Build.MODEL) && checked < 0) checked = values.indexOf("工程型号");
+        list.setItemChecked(checked < 0 ? values.size() : checked,true);
+        Object builder = dialogConstructor.newInstance(context);
+        dialogTitle.invoke(builder,"水印机型");
+        dialogView.invoke(builder,list);
+        dialogNegative.invoke(builder,"取消",(DialogInterface.OnClickListener) (dialog,which) -> dialog.dismiss());
+        DialogInterface dialog = (DialogInterface) dialogShow.invoke(builder);
+        list.setOnItemClickListener((parent,view,position,id) -> {
+            try {
+                if (position == values.size()) {
+                    dialog.dismiss();
+                    showEditor(fragment,preference);
+                } else {
+                    String value = values.get(position);
+                    String model = "工程型号".equals(value) ? android.os.Build.MODEL : value;
+                    Editor245State.write(context,model);
+                    dialog.dismiss();
+                    refreshModel(context,fragment,preference,model);
+                }
+            } catch (Exception failure) {
+                Log.e(TAG,"Cannot apply watermark model preset",failure);
+                Toast.makeText(context,"机型设置失败，请重试",Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void showEditor(Object fragment, Object preference) throws Exception {
         Context context = (Context) requireContext.invoke(fragment);
         EditText input = new EditText(context);
         input.setSingleLine(true);
@@ -316,17 +405,21 @@ public final class Editor245Hooks {
                 return;
             }
             ((DialogInterface) dialog).dismiss();
-            try {
-                setSummary.invoke(preference, selected.isEmpty() ? "照片原机型（默认）" : selected);
-                Object listener = previewListener.get(fragment);
-                if (listener == null) throw new IllegalStateException("Watermark preview listener is missing");
-                preview.invoke(listener);
-                Log.i(TAG, "editor model saved; native preview refresh requested; default=" + selected.isEmpty());
-            } catch (ReflectiveOperationException | RuntimeException failure) {
-                Log.e(TAG, "editor model saved; native preview refresh failed", failure);
-                Toast.makeText(context, "机型已保存，请重新进入水印设置刷新", Toast.LENGTH_LONG).show();
-            }
+            refreshModel(context,fragment,preference,selected);
         });
+    }
+
+    private void refreshModel(Context context,Object fragment,Object preference,String selected) {
+        try {
+            setSummary.invoke(preference,presetSummary(selected));
+            Object listener = previewListener.get(fragment);
+            if (listener == null) throw new IllegalStateException("Watermark preview listener is missing");
+            preview.invoke(listener);
+            Log.i(TAG, "editor model saved; native preview refresh requested; default=" + selected.isEmpty());
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            Log.e(TAG, "editor model saved; native preview refresh failed", failure);
+            Toast.makeText(context, "机型已保存，请重新进入水印设置刷新", Toast.LENGTH_LONG).show();
+        }
     }
 
     private static boolean hasGlyphs(TextPaint paint, String value) {

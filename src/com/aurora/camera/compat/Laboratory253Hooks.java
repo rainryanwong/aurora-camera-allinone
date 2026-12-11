@@ -75,10 +75,12 @@ public final class Laboratory253Hooks {
             options.addAction(f,CUSTOM,"自定义滤镜管理","搜索、去重和批量删除自建配方与导入滤镜",()->open(f,"filters"));
             options.addAction(f,BACKUP,"备份与恢复","备份相机设置、菜单与模式布局及模块选项",()->open(f,"backup"));
             options.addSwitch(f,FilterStrength270.KEY,"滤镜强度调节","打开照片滤镜面板时显示强度操作条",null,null);
+            if (!BuildInfo.LEGACY_CAMERA) options.addSwitch(f,MicrofilmMultiCamera.LAB_OPTION,"微电影-多摄同开重定向","开启后，“多摄同开”的六路画面将重定向为：0.5x，1x，3.2x，5x，10x，前置，并调用对应长焦镜头。由于多摄实时取景限制，六路预览仍为主摄裁切。",null,null);
             if(!BuildInfo.LEGACY_CAMERA)options.addSwitch(f,ProPhotoFilterList.KEY,"专业拍照滤镜切换优化","较多滤镜场景下，优化切换滤镜的操作和效率",null,null);
             options.addSwitch(f,SuperTelephotoHooks.TOGGLE_OPTIMIZATION,"AI超级长焦开关优化","优化调整为关闭和开启两档。",null,null);
             options.addSwitch(f,SuperTelephotoHooks.ZOOM10,"AI超级长焦10倍及以上启用","将超级长焦增强的启用倍率调整为10×及以上",null,null);
             preferences.regroupLaboratoryTools(f);
+            if (!BuildInfo.LEGACY_CAMERA) preferences.regroupLaboratory(f);
             if (!BuildInfo.LEGACY_CAMERA) Dcg16Settings.add(f, options, preferences);
             options.addAction(f,CameraCloudControls.ENTRY,CameraCloudControls.TITLE,
                     "管理相机接收的拍摄功能、动态策略、MiVi、滤镜和水印配置",BACKUP,()->open(f,CameraCloudControls.PAGE));

@@ -1,6 +1,7 @@
 // Aggregate the original main JPEG and the chosen in-memory RGB gain JPEG.
 #include "mia14_minimal_layout.h"
 #include "shot.h"
+#include "watermark_gain.h"
 #include <android/log.h>
 #include <dlfcn.h>
 #include <cstdio>
@@ -44,6 +45,8 @@ struct JpegRequest {
  void* plugin;
  const ImageParams& input;
  const ImageParams& output;
+ Blob output_blob{};
+ bool watermark=false;
  uint8_t* footer=nullptr;
 };
 static bool get_buffers(void* context,bool watermark,ClassicJpegBuffers& buffers){
@@ -57,6 +60,8 @@ static bool get_buffers(void* context,bool watermark,ClassicJpegBuffers& buffers
   if(area.type==1&&area.count==4&&area.data)memcpy(buffers.content_rect,area.data,sizeof(buffers.content_rect));
  }
  req.footer=output.footer;
+ req.output_blob=output;
+ req.watermark=watermark;
  return true;
 }
 static int process(void*self,const RequestPrefix*r){
@@ -74,6 +79,32 @@ static int process(void*self,const RequestPrefix*r){
  JpegRequest request{self,*in->begin,*out->begin};
  size_t bytes=classic_finish_request(name,ts,get_buffers,&request);
  if(!bytes)return real_process(self,r);
+ if(request.watermark){
+  const auto& output=request.output_blob;
+  Bytes gain;
+  try{
+   const auto range=classic_jpeg::gain_range({output.data,bytes});
+   gain.assign(output.data+range.start,output.data+range.start+range.size);
+  }catch(const std::exception& e){
+   LOG("watermark %s: %s",name,e.what());
+   return real_process(self,r);
+  }
+  const int status=real_process(self,r);
+  if(status!=0)return status;
+  try{
+   const auto original=image_blob(self,request.output,true);
+   if(!original.size)throw std::runtime_error("stock JPEG/R unavailable");
+   Bytes stock(original.data,original.data+original.size);
+   classic_jpeg::replace_stock_gain(stock,gain,original.capacity);
+   memcpy(original.data,stock.data(),stock.size());
+   request.footer=original.footer;
+   bytes=stock.size();
+   LOG("watermark %s stock metadata retained, RGB gain bytes=%zu",name,gain.size());
+  }catch(const std::exception& e){
+   LOG("watermark %s retained stock result: %s",name,e.what());
+   return status;
+  }
+ }
  constexpr uint16_t id=255;
  uint32_t size=(uint32_t)bytes;
  memcpy(request.footer,&id,sizeof(id));

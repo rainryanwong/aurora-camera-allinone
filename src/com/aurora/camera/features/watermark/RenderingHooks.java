@@ -88,7 +88,9 @@ final class RenderingHooks {
                         String n=selected(loader);
                         // Ti is a separate native rect_params node, not a literal suffix in the main text.
                         if(!n.endsWith(" Ti") || !String.valueOf(p.args[0]).endsWith(" Ti"))return;
-                        series.set(p.getResult(),n.substring(0,n.length()-3).trim());suffix.set(p.getResult(),"Ti");
+                        // The Ti badge has zero left margin. Keep the model's word space
+                        // in the preceding text node so the frame and its padding stay intact.
+                        series.set(p.getResult(),n.substring(0,n.length()-3).trim()+" ");suffix.set(p.getResult(),"Ti");
                     } catch(Throwable err) {Log.e(TAG,"TI_ROUTE_FAILED; OEM retained",err);}
                 }
             });

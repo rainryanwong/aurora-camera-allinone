@@ -28,14 +28,11 @@ public final class EditorMore246Repository {
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread t=new Thread(r,"AuroraEditorMore246-io"); t.setDaemon(true); return t;
     });
-    private volatile List<Materialized> snapshot=Collections.emptyList();
     private Context context;
     private Listener listener;
     private ContentObserver observer;
     private int epoch;
     private boolean running, dirty;
-
-    public List<Materialized> snapshot() { return snapshot; }
 
     /** Called on the editor main thread; registration precedes the first read. */
     public synchronized void start(Context value, Listener callback) {
@@ -98,7 +95,7 @@ public final class EditorMore246Repository {
             Listener callback;
             synchronized (EditorMore246Repository.this) {
                 if (owner!=epoch || context==null) return;
-                snapshot=complete; callback=listener;
+                callback=listener;
             }
             callback.changed(complete);
         });
@@ -124,17 +121,18 @@ public final class EditorMore246Repository {
         if (file.length()>LutShare246.MAX_CATALOG_BYTES) throw new IOException("Cached catalog exceeds filter contract");
         List<Materialized> result=new ArrayList<>(); Set<String> ids=new HashSet<>();
         try (DataInputStream input=new DataInputStream(new FileInputStream(file))) {
-            int magic=input.readInt();if(magic!=MAGIC&&magic!=MAGIC+1)throw new IOException("Cached catalog schema differs");
+            int magic=input.readInt();if(magic<MAGIC||magic>MAGIC+2)throw new IOException("Cached catalog schema differs");
             int count=input.readInt(); if (count<0 || count>LutShare246.MAX_ROWS) throw new IOException("Cached row count differs");
             for (int i=0;i<count;i++) {
                 LutShare246.Row row;
-                try { row=LutShare246.Row.read(input,magic==MAGIC+1); }
+                try { row=LutShare246.Row.read(input,magic>=MAGIC+1); }
                 catch (IllegalArgumentException invalid) { throw new IOException("Invalid cached row",invalid); }
                 if (!ids.add(row.id)) throw new IOException("Duplicate cached LUT id");
                 File png=materializer.cached(context,row);
                 if (png==null) throw new IOException("Cached PNG missing: "+row.id);
                 result.add(new Materialized(row,png));
             }
+            if (magic == MAGIC + 2) input.readInt(); // Obsolete camera-only filter position.
             if (input.read()!=-1) throw new IOException("Trailing cached catalog bytes");
         }
         return Collections.unmodifiableList(result);

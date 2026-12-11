@@ -97,10 +97,11 @@ public final class NativePreferences240 {
         filterCategory(fragment,root);
         Object classic=category(fragment,root,CLASSIC_GROUP,null,-1999);
         order(root,classic,-1999);
-        move(root,classic,"aurora_auth_entry239",0);
-        move(root,classic,"aurora_classic_style239",1);
+        move(root,classic,"aurora_classic_style239",-3);
+        move(root,classic,"aurora_auth_entry239",-2);
+        move(root,classic,"aurora_microfilm_physical_lenses",0);
         move(root,classic,"pref_aurora_street_ui217",2);
-        move(root,classic,"aurora_xiaomi_asd239",3);
+        move(root,classic,"aurora_xiaomi_asd239",4);
     }
     public void regroupLaboratoryTools(Object fragment){
         Object root=XposedHelpers.getObjectField(fragment,"mPreferenceGroup");

@@ -6,9 +6,11 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.util.Size;
 import android.util.Log;
+import com.aurora.camera.compat.editor.EditorPortraitColor;
 import com.aurora.camera.compat.editor.more246.EditorMore246Repository;
 import com.aurora.camera.compat.editor.more246.EditorMore246Repository.Materialized;
 import com.aurora.camera.compat.editor.more246.EditorRecipe248;
+import java.io.IOException;
 import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -24,6 +26,7 @@ public final class EditorMore246Hooks {
     private final Method localCatalog, finalWriter, pathResolver, cleared, liveRender;
     private final Method renderBitmap;
     private final EditorRecipe248 recipeRenderer;
+    private final EditorPortraitColor portraitColor;
     private final boolean nativeCloud;
     private final Method itemId, itemDegree, liveSet;
     private final Class<?> photoServiceType;
@@ -36,12 +39,15 @@ public final class EditorMore246Hooks {
     private final Field entryStyle;
     private final Constructor<?> styleConstructor;
     private final Method styleScript;
+    private final Object defaultStyle;
     private final Object filterModule;
     private final Class<?> categoryType, entryType;
     private final Map<Object,Session> sessions=new WeakHashMap<>();
     private final Map<String,Binding> revisions=new LinkedHashMap<>();
     private final Map<Integer,Binding> byRuntimeId=new ConcurrentHashMap<>();
     private volatile List<Binding> current=Collections.emptyList();
+    private static final int PORTRAIT_CATEGORY = 8;
+    private final Field categoryName, categoryResource;
     private int nextId=FIRST_RUNTIME_ID;
 
     private static final class Binding {
@@ -57,20 +63,24 @@ public final class EditorMore246Hooks {
         }
     }
 
-    public EditorMore246Hooks(Host h) throws ReflectiveOperationException {
+    public EditorMore246Hooks(Host h, EditorPortraitColor portraitColor) throws ReflectiveOperationException {
         nativeCloud=h.usesNativeCloudFilter();
+        this.portraitColor = portraitColor;
         Class<?> item=h.type("ud.a"); categoryType=h.type("ud.b"); entryType=h.type("ud.e");
         localCatalog=h.method("qd.i","a"); app=h.field("qd.i","a");
         finalWriter=h.method("Bd.i$a","invokeSuspend",Object.class);
         writerVm=h.field("Bd.i$a","a"); writerCategories=h.field("Bd.i$a","b");
         pathResolver=h.method("Ob.l","b",int.class);
         categoryId=h.field(categoryType,"a"); categoryKey=h.field(categoryType,"d"); categoryItems=h.field(categoryType,"b");
+        categoryName=nativeCloud ? categoryType.getDeclaredField("c") : null;
+        categoryResource=nativeCloud ? categoryType.getDeclaredField("e") : null;
         categoryConstructor=nativeCloud ? categoryType.getDeclaredConstructor(List.class,String.class,String.class,String.class,int.class)
                 : categoryType.getDeclaredConstructor(String.class,String.class,int.class,String.class,List.class);
         filterConstructor=nativeCloud ? h.type("ud.h").getDeclaredConstructor(String.class,int.class,int.class,int.class,int.class,String.class,int.class)
                 : h.type("ud.h").getDeclaredConstructor(int.class,int.class,String.class,int.class,int.class,int.class,String.class,String.class,String.class);
         entryStyle=nativeCloud ? h.field(entryType,"styleParams") : null;
         styleConstructor=nativeCloud ? entryStyle.getType().getDeclaredConstructor() : null;
+        defaultStyle=nativeCloud ? styleConstructor.newInstance() : null;
         styleScript=nativeCloud ? h.method(entryStyle.getType(),"a") : null;
         entryConstructor=nativeCloud ? entryType.getDeclaredConstructor(item,int.class,int.class,boolean.class,boolean.class,boolean.class,entryStyle.getType())
                 : entryType.getDeclaredConstructor(item,int.class,int.class,boolean.class,boolean.class,boolean.class);
@@ -109,12 +119,17 @@ public final class EditorMore246Hooks {
     public void install() {
         HookDiagnostics.hookMethod(localCatalog,new StrictHook() {
             @Override protected void after(MethodHookParam p) throws Throwable {
-                if (!p.hasThrowable()) p.setResult(categories((List<?>)p.getResult(),availableBindings(canUseRecipes())));
+                if (!p.hasThrowable()) {
+                    boolean still = canUseRecipes();
+                    p.setResult(categories((List<?>)p.getResult(), availableBindings(still), portraitItem(still)));
+                }
             }
         });
         HookDiagnostics.hookMethod(finalWriter,new StrictHook() {
             @Override protected void before(MethodHookParam p) throws Throwable {
-                writerCategories.set(p.thisObject,categories((List<?>)writerCategories.get(p.thisObject),availableBindings(canUseRecipes())));
+                boolean still = canUseRecipes();
+                writerCategories.set(p.thisObject, categories((List<?>)writerCategories.get(p.thisObject),
+                        availableBindings(still), portraitItem(still)));
             }
             @Override protected void after(MethodHookParam p) throws Throwable {
                 if (p.hasThrowable() || p.getResult()==null) return; // Native null means filter_list is not ready.
@@ -155,9 +170,20 @@ public final class EditorMore246Hooks {
             @Override protected void before(MethodHookParam p)throws Throwable{
                 List<?> operations=(List<?>)p.args[1];if(operations.isEmpty())return;
                 Object operation=operations.get(operations.size()-1),entry=operationPayload.get(operation);if(!entryType.isInstance(entry))return;
-                Binding binding=byRuntimeId.get((Integer)itemId.invoke(entryItem.get(entry)));
-                if(binding==null||binding.materialized.row.recipe==null)return;
                 String action=(String)operationAction.get(operation);if(!"APPLY_FILTER".equals(action)&&!"UPDATE_PROGRESS".equals(action))return;
+                int id = (Integer) itemId.invoke(entryItem.get(entry));
+                if (portraitColor != null && id == EditorPortraitColor.ID) {
+                    Bitmap target=(Bitmap)p.args[2];
+                    portraitColor.apply((Context)app.get(null),target,entryDegree.getInt(entry));
+                    Object style=entryStyle.get(entry);
+                    if (!defaultStyle.equals(style)) {
+                        recipeRenderer.applyPalette(target,((String)styleScript.invoke(style)).substring(1));
+                    }
+                    p.setResult(null);
+                    return;
+                }
+                Binding binding=byRuntimeId.get(id);
+                if(binding==null||binding.materialized.row.recipe==null)return;
                 String palette=null;
                 if(nativeCloud) {
                     Object style=entryStyle.get(entry);
@@ -169,7 +195,12 @@ public final class EditorMore246Hooks {
         });
         HookDiagnostics.hookMethod(cleared,new StrictHook() {
             @Override protected void after(MethodHookParam p)throws Throwable {
-                sessions.remove(p.thisObject); if (sessions.isEmpty()) {repository.stop();recipeRenderer.close();}
+                sessions.remove(p.thisObject);
+                if (sessions.isEmpty()) {
+                    repository.stop();
+                    recipeRenderer.close();
+                    if (portraitColor != null) portraitColor.close();
+                }
             }
         });
     }
@@ -218,13 +249,37 @@ public final class EditorMore246Hooks {
         return available;
     }
 
-    private ArrayList<Object> categories(List<?> input,List<Binding> available) throws ReflectiveOperationException {
+    private Object portraitItem(boolean still) {
+        if (!still || portraitColor == null) return null;
+        try {
+            Context context = (Context) app.get(null);
+            return context != null && EditorPortraitColor.supported(context) ? portraitColor.item(context, PORTRAIT_CATEGORY) : null;
+        } catch (ReflectiveOperationException | IOException failure) {
+            Log.e(TAG, "Could not publish the portrait color entry", failure);
+            return null;
+        }
+    }
+
+    private ArrayList<Object> categories(List<?> input,List<Binding> available,Object portraitItem) throws ReflectiveOperationException {
         ArrayList<Object> result=new ArrayList<>(stockCategories(input));
-        for (Object category:result) {
+        for (int i=0; i<result.size(); i++) {
+            Object category=result.get(i);
             if (categoryId.getInt(category)==CATEGORY) throw new IllegalStateException("Stock category ID collides with More246");
-            for (Object item:(List<?>)categoryItems.get(category)) {
+            List<?> rows=(List<?>)categoryItems.get(category);
+            boolean portraitGroup=nativeCloud && categoryId.getInt(category)==PORTRAIT_CATEGORY;
+            boolean hasPortrait=false;
+            for (Object item:rows) {
                 int id=(Integer)itemId.invoke(item);
-                if (byRuntimeId.containsKey(id)) throw new IllegalStateException("Stock filter ID collides with More246: "+id);
+                if (portraitGroup && id==EditorPortraitColor.ID) { hasPortrait=true; continue; }
+                if (byRuntimeId.containsKey(id) || id == EditorPortraitColor.ID)
+                    throw new IllegalStateException("Stock filter ID collides with More246: "+id);
+            }
+            if (portraitGroup && hasPortrait!=(portraitItem!=null)) {
+                List<Object> items=new ArrayList<>();
+                if (portraitItem!=null) items.add(portraitItem);
+                for (Object item:rows) if ((Integer)itemId.invoke(item)!=EditorPortraitColor.ID) items.add(item);
+                result.set(i, categoryConstructor.newInstance(items,categoryName.get(category),categoryKey.get(category),
+                        categoryResource.get(category),PORTRAIT_CATEGORY));
             }
         }
         if (!available.isEmpty()) {
@@ -238,14 +293,32 @@ public final class EditorMore246Hooks {
     @SuppressWarnings("unchecked")
     private void publish(Object vm,Session session) throws ReflectiveOperationException {
         List<Binding> available=availableBindings(session.allowRecipes);
-        List<Object> categories=categories(session.stockCategories,available);
+        Object portraitItem = portraitItem(session.allowRecipes);
+        List<Object> categories=categories(session.stockCategories,available,portraitItem);
         Map<String,Object> map=(Map<String,Object>)vmRepository.get(vm);
         Object original=map.get("filter_list");
         if (!(original instanceof List)) throw new IllegalStateException("Native filter_list is unavailable");
         List<Object> entries=new ArrayList<>(); Map<Integer,Object> previous=new HashMap<>();
         for (Object value:(List<?>)original) {
             int id=(Integer)itemId.invoke(entryItem.get(value));
-            if (byRuntimeId.containsKey(id)) previous.put(id,value); else entries.add(value);
+            if (byRuntimeId.containsKey(id) || id == EditorPortraitColor.ID) previous.put(id,value); else entries.add(value);
+        }
+        if (portraitItem != null) {
+            for (Object category:categories) {
+                if (categoryId.getInt(category)!=PORTRAIT_CATEGORY) continue;
+                List<?> items=(List<?>)categoryItems.get(category);
+                int index=entries.size();
+                if (items.size()>1) {
+                    Object firstId=itemId.invoke(items.get(1));
+                    for (int i=0;i<entries.size();i++) {
+                        if (firstId.equals(itemId.invoke(entryItem.get(entries.get(i))))) {index=i;break;}
+                    }
+                }
+                Object old=previous.get(EditorPortraitColor.ID);
+                entries.add(index,old!=null ? old : entryConstructor.newInstance(items.get(0),100,17,false,false,false,
+                        styleConstructor.newInstance()));
+                break;
+            }
         }
         for (Binding binding:available) {
             Object old=previous.get(binding.id);
@@ -264,4 +337,5 @@ public final class EditorMore246Hooks {
             if (replacement!=null) { vmSelected.set(vm,replacement); liveSet.invoke(vmSelectedEvent.get(vm),replacement); }
         }
     }
+
 }

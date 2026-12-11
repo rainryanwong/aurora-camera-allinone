@@ -35,6 +35,8 @@ public final class CameraSettingsBackup253 {
         "pref_ai_service_privacy","pref_first_ai_service_confirm_shown_key","user_agree","material_download_state","supported_watermark_list",
         "pref_version_key","pref_device_name_key","pref_camera_global_guide_shown_key","pref_camera_global_guide_count_key",
         "pref_watermark_clear_mivi_data_key","pref_video_watermark_clear_mivi_data_key"));
+    private static final int MAX_ENTRIES=8192;
+    private static final int MAX_SETTINGS_BYTES=8*1024*1024;
     private static final long MAX_BYTES=512L*1024*1024;
     private CameraSettingsBackup253(){}
 
@@ -43,25 +45,29 @@ public final class CameraSettingsBackup253 {
         Context app=context.getApplicationContext();
         List<Object> items=dataItems(app);
         flush(items);
-        JSONObject metadata=new JSONObject().put("format",FORMAT).put("version",2).put("camera",STOCK).put("created",System.currentTimeMillis());
+        JSONObject metadata=new JSONObject().put("format",FORMAT).put("version",3).put("camera",STOCK).put("created",System.currentTimeMillis());
         JSONObject stores=new JSONObject();int keys=0;
         for(String name:storeNames(app)){
             Map<String,Object> values=settings(app.getSharedPreferences(name,0).getAll());keys+=values.size();stores.put(name,encode(values));
         }
         metadata.put("preferences",stores);
-        SortedSet<String> roots=assetRoots(app);metadata.put("roots",new JSONArray(roots));
+        AssetLocations locations=new AssetLocations(app);
+        SortedSet<String> roots=assetRoots(locations);metadata.put("roots",new JSONArray(roots));
         JSONObject auth=auth(app);metadata.put("auth",auth);
         validateLuts(app.getSharedPreferences("aurora_luts229",0).getAll(),app.getFilesDir());
-        int files=0;long[] bytes={0};
+        byte[] manifest=metadata.toString().getBytes(StandardCharsets.UTF_8);
+        checkSettingsSize(manifest.length);
+        int files=0;long[] bytes={0};int[] entries={1}; // Reserve the final settings.json entry.
         ZipOutputStream zip=new ZipOutputStream(new NonClosingOutput(output));
         try{
-            put(zip,"settings.json",metadata.toString().getBytes(StandardCharsets.UTF_8));
             for(String root:roots){
                 boolean preset=PRESET_ROOTS.contains(root);
-                File base=preset?app.getCacheDir():app.getFilesDir();
-                File directory=assetTarget(app,root);
-                if(directory.exists())files+=archive(zip,base,directory,preset?CACHE_PREFIX:"",bytes);
+                File base=locations.base(root);
+                File directory=locations.target(root);
+                if(directory.exists())files+=archive(zip,base,directory,preset?CACHE_PREFIX:"",bytes,entries);
             }
+            // Write the manifest last so an interrupted or rejected export cannot be restored.
+            put(zip,"settings.json",manifest);
             zip.finish();zip.flush();
         }finally{zip.close();}
         return summary(keys,files);
@@ -80,7 +86,11 @@ public final class CameraSettingsBackup253 {
             if(!backup.stores.containsKey(MOTION_STORE))names.remove(MOTION_STORE);
             Map<String,Map<String,Object>> previous=new LinkedHashMap<>();
             for(String name:names)previous.put(name,settings(app.getSharedPreferences(name,0).getAll()));
-            SortedSet<String> roots=assetRoots(app);roots.addAll(backup.roots);
+            AssetLocations locations=new AssetLocations(app);
+            SortedSet<String> roots=assetRoots(locations);
+            // Older writers only saw internal watermarks; absence cannot clear external templates.
+            if(backup.version<3)roots.removeIf(locations::external);
+            roots.addAll(backup.roots);
             if(backup.version==1)roots.removeAll(PRESET_ROOTS);
             File rollback=new File(backup.directory,"previous");Files.createDirectory(rollback.toPath());
             List<String> moved=new ArrayList<>(),installed=new ArrayList<>(),written=new ArrayList<>();
@@ -90,7 +100,16 @@ public final class CameraSettingsBackup253 {
                     authChanged=true;applyAuth(app,backup.auth.getString("active"));
                 }
                 for(String root:roots){
-                    File target=assetTarget(app,root),old=inside(rollback,root),next=inside(backup.assets,root);
+                    File target=locations.target(root),old=inside(rollback,root),next=inside(backup.assets,root);
+                    if(locations.external(root)){
+                        File staging=backup.externalStaging(locations.base(root));
+                        old=inside(staging,"previous/"+root);
+                        if(next.exists()){
+                            File local=inside(staging,"incoming/"+root);
+                            copyTree(next,local);
+                            next=local;
+                        }
+                    }
                     if(target.exists()){Files.createDirectories(old.getParentFile().toPath());Files.move(target.toPath(),old.toPath());moved.add(root);}
                     if(next.exists()){Files.createDirectories(target.getParentFile().toPath());Files.move(next.toPath(),target.toPath());installed.add(root);}
                 }
@@ -99,12 +118,12 @@ public final class CameraSettingsBackup253 {
                 clearCaches(items);
             }catch(Exception failure){
                 for(int i=written.size()-1;i>=0;i--){String name=written.get(i);try{replace(app.getSharedPreferences(name,0),previous.get(name));}catch(Exception rollbackFailure){failure.addSuppressed(rollbackFailure);}}
-                for(int i=installed.size()-1;i>=0;i--)try{remove(assetTarget(app,installed.get(i)));}catch(Exception rollbackFailure){failure.addSuppressed(rollbackFailure);}
-                for(int i=moved.size()-1;i>=0;i--){String root=moved.get(i);try{File target=assetTarget(app,root);Files.createDirectories(target.getParentFile().toPath());Files.move(inside(rollback,root).toPath(),target.toPath());}catch(Exception rollbackFailure){failure.addSuppressed(rollbackFailure);}}
+                for(int i=installed.size()-1;i>=0;i--)try{remove(locations.target(installed.get(i)));}catch(Exception rollbackFailure){failure.addSuppressed(rollbackFailure);}
+                for(int i=moved.size()-1;i>=0;i--){String root=moved.get(i);try{File target=locations.target(root);File old=locations.external(root)?inside(backup.externalDirectory,"previous/"+root):inside(rollback,root);Files.createDirectories(target.getParentFile().toPath());Files.move(old.toPath(),target.toPath());}catch(Exception rollbackFailure){failure.addSuppressed(rollbackFailure);}}
                 try{writeAuthAssets(app,previousAuth);}catch(Exception rollbackFailure){failure.addSuppressed(rollbackFailure);}
                 if(authChanged&&previousAuth.has("active"))try{applyAuth(app,previousAuth.getString("active"));}catch(Exception rollbackFailure){failure.addSuppressed(rollbackFailure);}
                 try{clearCaches(items);}catch(Exception rollbackFailure){failure.addSuppressed(rollbackFailure);}
-                if(failure.getSuppressed().length>0){backup.preserve=true;failure.addSuppressed(new IOException("恢复前的数据保留于："+backup.directory));}
+                if(failure.getSuppressed().length>0){backup.preserve=true;failure.addSuppressed(new IOException("恢复前的数据保留于："+backup.directory+(backup.externalDirectory==null?"":"、"+backup.externalDirectory)));}
                 throw failure;
             }
             return summary(backup.keys(),backup.files);
@@ -181,9 +200,33 @@ public final class CameraSettingsBackup253 {
         }if(!editor.commit())throw new IOException("相机设置保存失败");
     }
 
-    private static SortedSet<String> assetRoots(Context context)throws IOException{
+    private static final class AssetLocations{
+        final File internal,cache,photos,videos;
+        AssetLocations(Context context){
+            internal=context.getFilesDir();cache=context.getCacheDir();
+            File external=context.getExternalFilesDir(null);
+            photos=watermarkBase(internal,external,"watermarks");
+            videos=watermarkBase(internal,external,"video_watermarks");
+        }
+        File base(String path){
+            String kind=path.split("/",2)[0];
+            if(kind.equals("watermarks"))return photos;
+            if(kind.equals("video_watermarks"))return videos;
+            return PRESET_ROOTS.contains(path)?cache:internal;
+        }
+        boolean external(String root){File base=base(root);return !base.equals(internal)&&!base.equals(cache);}
+        File target(String root)throws IOException{
+            return inside(base(root),PRESET_ROOTS.contains(root)?root.substring(CACHE_PREFIX.length()):root);
+        }
+    }
+    private static File watermarkBase(File internal,File external,String kind){
+        return external!=null&&new File(external,kind).exists()?external:internal;
+    }
+    private static SortedSet<String> assetRoots(AssetLocations locations)throws IOException{
         SortedSet<String> roots=new TreeSet<>(Arrays.asList(ROOTS));roots.addAll(PRESET_ROOTS);
-        for(String kind:new String[]{"watermarks","video_watermarks"})findUserData(context.getFilesDir(),new File(context.getFilesDir(),kind),roots,0);
+        for(String kind:new String[]{"watermarks","video_watermarks"}){
+            File base=locations.base(kind);findUserData(base,new File(base,kind),roots,0);
+        }
         return roots;
     }
     private static void findUserData(File base,File directory,Set<String> roots,int depth)throws IOException{
@@ -193,23 +236,37 @@ public final class CameraSettingsBackup253 {
         File[] children=directory.listFiles();if(children==null)throw new IOException("无法读取水印设置目录："+directory.getName());
         for(File child:children)if(child.isDirectory())findUserData(base,child,roots,depth+1);
     }
-    private static File assetTarget(Context context,String root)throws IOException{
-        if(PRESET_ROOTS.contains(root))return inside(context.getCacheDir(),root.substring(CACHE_PREFIX.length()));
-        return inside(context.getFilesDir(),root);
-    }
     private static boolean assetRoot(String path){
         if(Arrays.asList(ROOTS).contains(path)||PRESET_ROOTS.contains(path))return true;
         return path.matches("(?:watermarks|video_watermarks)/(?:[^/]+/){0,4}userData");
     }
-    private static int archive(ZipOutputStream zip,File base,File file,String prefix,long[] bytes)throws IOException{
+    private static int archive(ZipOutputStream zip,File base,File file,String prefix,long[] bytes,int[] entries)throws IOException{
+        checkEntryCount(++entries[0]);
         String name=relative(base,file);inside(base,name);
         if(Files.isSymbolicLink(file.toPath()))throw new IOException("自定义资源不能包含符号链接："+name);
         if(file.isDirectory()){
             zip.putNextEntry(new ZipEntry("files/"+prefix+name+"/"));zip.closeEntry();
             File[] children=file.listFiles();if(children==null)throw new IOException("无法读取自定义资源："+name);
-            Arrays.sort(children,Comparator.comparing(File::getName));int count=0;for(File child:children)count+=archive(zip,base,child,prefix,bytes);return count;
+            Arrays.sort(children,Comparator.comparing(File::getName));int count=0;for(File child:children)count+=archive(zip,base,child,prefix,bytes,entries);return count;
         }
         zip.putNextEntry(new ZipEntry("files/"+prefix+name));try(InputStream input=new FileInputStream(file)){copy(input,zip,bytes,MAX_BYTES);}zip.closeEntry();return 1;
+    }
+    private static void checkEntryCount(int count)throws IOException{
+        if(count>MAX_ENTRIES)throw new IOException("备份条目超过 "+MAX_ENTRIES+" 项");
+    }
+    private static void checkSettingsSize(long size)throws IOException{
+        if(size>MAX_SETTINGS_BYTES)throw new IOException("备份设置清单超过 8 MiB");
+    }
+    private static void copyTree(File source,File destination)throws IOException{
+        if(source.isDirectory()){
+            Files.createDirectories(destination.toPath());
+            File[] children=source.listFiles();
+            if(children==null)throw new IOException("无法读取待恢复的水印目录");
+            for(File child:children)copyTree(child,new File(destination,child.getName()));
+        }else{
+            Files.createDirectories(destination.getParentFile().toPath());
+            Files.copy(source.toPath(),destination.toPath());
+        }
     }
     private static String relative(File base,File file)throws IOException{return base.getCanonicalFile().toPath().relativize(file.getCanonicalFile().toPath()).toString().replace(File.separatorChar,'/');}
     private static File inside(File base,String path)throws IOException{
@@ -220,13 +277,19 @@ public final class CameraSettingsBackup253 {
     }
     private static void put(ZipOutputStream zip,String name,byte[] bytes)throws IOException{zip.putNextEntry(new ZipEntry(name));zip.write(bytes);zip.closeEntry();}
     private static void copy(InputStream input,OutputStream output,long[] count,long limit)throws IOException{
-        byte[] buffer=new byte[32768];int read;while((read=input.read(buffer))!=-1){count[0]+=read;if(count[0]>limit)throw new IOException("备份资源超过大小限制");output.write(buffer,0,read);}
+        byte[] buffer=new byte[32768];int read;while((read=input.read(buffer))!=-1){count[0]+=read;if(count[0]>limit){if(limit==MAX_SETTINGS_BYTES)checkSettingsSize(count[0]);throw new IOException("备份资源超过 512 MiB");}output.write(buffer,0,read);}
     }
     private static final class Backup implements AutoCloseable{
-        final File directory,assets;final Map<String,Map<String,Object>> stores=new TreeMap<>();final SortedSet<String> roots=new TreeSet<>();JSONObject auth;int files,version;boolean preserve;
+        final File directory,assets;final Map<String,Map<String,Object>> stores=new TreeMap<>();final SortedSet<String> roots=new TreeSet<>();JSONObject auth;int files,version;boolean preserve;File externalDirectory;
         Backup(Context context)throws IOException{directory=Files.createTempDirectory(context.getCacheDir().toPath(),"settings-253-").toFile();assets=new File(directory,"assets");Files.createDirectory(assets.toPath());}
         int keys(){int count=0;for(Map<String,Object> values:stores.values())count+=values.size();return count;}
-        public void close()throws IOException{if(!preserve)remove(directory);}
+        File externalStaging(File base)throws IOException{
+            if(externalDirectory==null)externalDirectory=Files.createTempDirectory(base.toPath(),".aurora-restore-").toFile();
+            return externalDirectory;
+        }
+        public void close()throws IOException{
+            if(!preserve){try{if(externalDirectory!=null)remove(externalDirectory);}finally{remove(directory);}}
+        }
     }
     private static Backup read(Context context,InputStream input)throws Exception{
         Backup backup=new Backup(context);
@@ -235,9 +298,9 @@ public final class CameraSettingsBackup253 {
             ZipInputStream zip=new ZipInputStream(new NonClosingInput(input));
             try{
                 ZipEntry entry;while((entry=zip.getNextEntry())!=null){
-                    String name=entry.getName();if(!entries.add(name)||entries.size()>8192)throw new IOException("备份资源目录重复或过大");
+                    String name=entry.getName();if(!entries.add(name))throw new IOException("备份条目重复");checkEntryCount(entries.size());
                     if(name.equals("settings.json")){
-                        ByteArrayOutputStream output=new ByteArrayOutputStream();copy(zip,output,new long[]{0},8L*1024*1024);
+                        ByteArrayOutputStream output=new ByteArrayOutputStream();copy(zip,output,new long[]{0},MAX_SETTINGS_BYTES);
                         metadata=new JSONObject(new String(output.toByteArray(),StandardCharsets.UTF_8));
                     }else if(name.startsWith("files/")){
                         String path=name.substring(6);if(entry.isDirectory())path=path.substring(0,path.length()-1);
@@ -251,14 +314,14 @@ public final class CameraSettingsBackup253 {
             }finally{zip.close();}
             if(metadata==null||!FORMAT.equals(metadata.getString("format"))||!STOCK.equals(metadata.getString("camera")))throw new IOException("请选择本相机导出的设置备份");
             backup.version=metadata.getInt("version");
-            if(backup.version<1||backup.version>2)throw new IOException("不支持的设置备份版本");
+            if(backup.version<1||backup.version>3)throw new IOException("不支持的设置备份版本");
             JSONObject preferences=metadata.getJSONObject("preferences");Iterator<String> names=preferences.keys();
             while(names.hasNext()){String name=names.next();if(!store(name))throw new IOException("备份设置目录无效："+name);backup.stores.put(name,decode(preferences.getJSONObject(name)));}
             for(String name:STORES)if(!backup.stores.containsKey(name))throw new IOException("备份缺少相机设置："+name);
-            if(backup.version==2&&!backup.stores.containsKey(MOTION_STORE))throw new IOException("备份缺少主角运镜设置");
+            if(backup.version>=2&&!backup.stores.containsKey(MOTION_STORE))throw new IOException("备份缺少主角运镜设置");
             JSONArray roots=metadata.getJSONArray("roots");for(int i=0;i<roots.length();i++){String root=roots.getString(i);inside(backup.assets,root);if(!assetRoot(root)||!backup.roots.add(root))throw new IOException("备份自定义资源目录无效："+root);}
             for(String root:ROOTS)if(!backup.roots.contains(root))throw new IOException("备份缺少自定义资源目录："+root);
-            if(backup.version==2&&!backup.roots.containsAll(PRESET_ROOTS))throw new IOException("备份缺少模式预设目录");
+            if(backup.version>=2&&!backup.roots.containsAll(PRESET_ROOTS))throw new IOException("备份缺少模式预设目录");
             for(String entry:entries)if(entry.startsWith("files/")){
                 String path=entry.substring(6);boolean allowed=false;for(String root:backup.roots)if(path.equals(root+"/")||path.startsWith(root+"/")){allowed=true;break;}
                 if(!allowed)throw new IOException("备份包含设置范围外的资源："+path);

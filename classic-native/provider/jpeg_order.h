@@ -26,11 +26,21 @@ inline Dimensions dimensions(const uint8_t* data,size_t size) {
     }
     throw std::runtime_error("primary JPEG dimensions unavailable");
 }
+// Borrowed JPEG bytes; parsing a hardware buffer does not require copying the main image.
+struct JpegView {
+    const uint8_t* bytes;
+    size_t length;
+    JpegView(const uint8_t* data,size_t size):bytes(data),length(size){}
+    JpegView(const Bytes& image):JpegView(image.data(),image.size()){}
+    const uint8_t* data()const{return bytes;}
+    size_t size()const{return length;}
+    uint8_t operator[](size_t i)const{return bytes[i];}
+};
 struct Header {
     size_t firstMetadata=0,mpf=0;
     std::vector<std::pair<size_t,size_t>> icc;
 };
-inline Header header(const Bytes& jpeg) {
+inline Header header(JpegView jpeg) {
     Header result;
     for(size_t p=2;p+4<=jpeg.size()&&jpeg[p]==255;){
         unsigned tag=jpeg[p+1];
@@ -52,7 +62,7 @@ inline Header header(const Bytes& jpeg) {
 struct MpfOffsets {
     size_t tiff,secondaryField;
     bool little;
-    uint32_t read32(const Bytes& jpeg,size_t p)const{
+    uint32_t read32(JpegView jpeg,size_t p)const{
         uint32_t result=0;
         for(unsigned i=0;i<4;i++) result|=(uint32_t)jpeg[p+i]<<(little?8*i:8*(3-i));
         return result;
@@ -61,10 +71,11 @@ struct MpfOffsets {
         for(unsigned i=0;i<4;i++)jpeg[p+i]=(uint8_t)(value>>(little?8*i:8*(3-i)));
     }
 };
-inline MpfOffsets offsets(const Bytes& jpeg,size_t mpf){
+inline MpfOffsets offsets(JpegView jpeg,size_t mpf){
+    if(!mpf||mpf>jpeg.size()||jpeg.size()-mpf<4)throw std::runtime_error("missing MPF");
     size_t start=mpf+8,end=mpf+2+(size_t)jpeg[mpf+2]*256+jpeg[mpf+3];
     auto fail=[](){throw std::runtime_error("MPF image entries");};
-    if(!mpf||start+8>end)fail();
+    if(end>jpeg.size()||start+8>end)fail();
     MpfOffsets result{start,0,jpeg[start]=='I'&&jpeg[start+1]=='I'};
     if(!result.little&&(jpeg[start]!='M'||jpeg[start+1]!='M'))fail();
     auto read16=[&](size_t p)->unsigned{

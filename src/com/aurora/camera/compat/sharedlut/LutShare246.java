@@ -89,7 +89,7 @@ public final class LutShare246 {
         if (data==null || data.length>MAX_CATALOG_BYTES) throw new IOException("Invalid catalog length");
         DataInputStream input=new DataInputStream(new ByteArrayInputStream(data));
         if (input.readInt()!=MAGIC) throw new IOException("Unsupported catalog magic");
-        int version=input.readInt();if(version!=1&&version!=VERSION)throw new IOException("Unsupported catalog version");
+        int version=input.readInt();if(version<1||version>3)throw new IOException("Unsupported catalog version");
         String generation=input.readUTF(); int size=input.readInt();
         if (size<0 || size>MAX_ROWS) throw new IOException("Invalid catalog count");
         List<Row> rows=new ArrayList<Row>();
@@ -97,6 +97,7 @@ public final class LutShare246 {
             for (int i=0;i<size;i++) {
                 rows.add(Row.read(input,version>=2));
             }
+            if (version == 3) input.readInt(); // Obsolete camera-only filter position.
             if (input.read()!=-1) throw new IOException("Trailing catalog data");
             return new Catalog(generation,rows);
         } catch (IllegalArgumentException invalid) { throw new IOException("Invalid catalog metadata",invalid); }

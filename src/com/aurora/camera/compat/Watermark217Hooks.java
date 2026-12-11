@@ -3,6 +3,13 @@ package com.aurora.camera.compat;
 import com.aurora.camera.diagnostics.HookDiagnostics;
 
 import android.os.Bundle;
+import android.content.ContentProvider;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.database.MatrixCursor;
+import android.net.Uri;
+import android.os.Binder;
+import com.aurora.camera.compat.sharedlut.LutShare246Access;
 import com.android.camera.port.AuroraWatermarkName;
 import java.lang.reflect.Method;
 
@@ -10,6 +17,8 @@ import java.lang.reflect.Method;
 public final class Watermark217Hooks {
     private Watermark217Hooks(){}
     public static HookPlan resolve(Host h)throws ReflectiveOperationException {
+        final Method query = h.method("com.android.camera.settings.CameraSettingsSearchProvider", "query",
+                Uri.class, String[].class, String.class, String[].class, String.class);
         final Method capture=h.method("com.android.camera.fragment.settings.CameraCapturePreferenceFragment","addWatermarkPreference");
         final Method populate=h.method("com.android.camera.fragment.settings.CameraPreferenceFragment","addCurrentPreferences");
         final Method register=h.method("com.android.camera.fragment.settings.CameraPreferenceFragment","registerPreferenceListener");
@@ -27,6 +36,23 @@ public final class Watermark217Hooks {
         return new HookPlan(){
             public String id(){return "217.watermark-model-and-special-rendering";}
             public void install(){
+                HookDiagnostics.hookMethod(query, new StrictHook() {
+                    @Override protected void before(MethodHookParam p) throws Throwable {
+                        if (!AuroraWatermarkName.PRESETS_URI.equals(p.args[0])) return;
+                        Context owner = ((ContentProvider) p.thisObject).getContext();
+                        PackageManager pm = owner.getPackageManager();
+                        if (Binder.getCallingUid() != pm.getApplicationInfo(LutShare246Access.EDITOR, 0).uid
+                                || !pm.hasSigningCertificate(LutShare246Access.EDITOR,
+                                LutShare246Access.certificateBytes(LutShare246Access.CERT_SHA256),
+                                PackageManager.CERT_INPUT_SHA256)) {
+                            p.setThrowable(new SecurityException("Watermark presets require the official editor"));
+                            return;
+                        }
+                        MatrixCursor result = new MatrixCursor(new String[]{"value"});
+                        for (String value : AuroraWatermarkName.presetValues(owner)) result.addRow(new Object[]{value});
+                        p.setResult(result);
+                    }
+                });
                 HookDiagnostics.hookMethod(capture,new StrictHook(){@Override protected void after(MethodHookParam p){if(!p.hasThrowable())AuroraWatermarkName.install(p.thisObject);}});
                 HookDiagnostics.hookMethod(populate,new StrictHook(){@Override protected void before(MethodHookParam p)throws Throwable{if(AuroraWatermarkName.own(p.thisObject)){AuroraWatermarkName.populatePage(p.thisObject);p.setResult(null);}}});
                 HookDiagnostics.hookMethod(register,new StrictHook(){@Override protected void before(MethodHookParam p)throws Throwable{if(AuroraWatermarkName.own(p.thisObject))p.setResult(null);}});
