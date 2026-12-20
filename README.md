@@ -1,5 +1,7 @@
 # Aurora Camera All in One
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 适用于 Xiaomi 14 Ultra（aurora）的 6.8 相机移植模块。当前版本 **3.0.33**，内置原厂相机 **6.8.002230.0** 和 **CameraCompat 0.4.18**。
 
 ## 下载与安装
@@ -21,3 +23,7 @@
 相机适配组件入口为 `build_lsp.py`，实况运镜为 `live-motion/build.py`，M3 保存桥位于 `m3-save-editor/`。运行脚本位于 `module-runtime/`，管理页面位于 `webroot/`。构建需准备脚本中对应版本的 Android SDK、NDK、JDK、原厂输入及自己的签名凭据。
 
 本版整包采用增量组装。`package_333_stock2230.py` 从本地 `release/` 读取 3.0.32 整包与 CameraCompat 0.4.18。刷机请下载 Release 下以 `camera68_` 开头的 ZIP。
+
+## 许可协议
+
+本项目原创代码、脚本与文档采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) 协议发布（基于 [the-shop/mitnc](https://github.com/the-shop/mitnc)）；仓库中涉及的原厂文件或第三方参考组件仍保留其原有版权与许可。
